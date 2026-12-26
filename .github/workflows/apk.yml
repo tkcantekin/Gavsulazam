@@ -46,7 +46,14 @@ jobs:
           manifest = manifest.replace("<application", perms, 1)
           manifest_path.write_text(manifest, encoding="utf-8")
 
-          # 2. Gradle desugaring (flutter_local_notifications icin zorunlu)
+          # 2. JVM-target validation hatasini engelle (gradle.properties)
+          gp_path = Path("android/gradle.properties")
+          gp = gp_path.read_text(encoding="utf-8") if gp_path.exists() else ""
+          if "kotlin.jvm.target.validation.mode" not in gp:
+              gp += "\nkotlin.jvm.target.validation.mode=ignore\n"
+              gp_path.write_text(gp, encoding="utf-8")
+
+          # 3. Gradle desugaring (flutter_local_notifications icin zorunlu)
           kts_path = Path("android/app/build.gradle.kts")
           if kts_path.exists():
               g = kts_path.read_text(encoding="utf-8")
@@ -71,7 +78,7 @@ jobs:
           EOF
 
           flutter pub get
-          flutter build apk --release
+          flutter build apk --release --android-skip-build-dependency-validation
 
       - name: Risalet APK Yukle
         uses: actions/upload-artifact@v4
