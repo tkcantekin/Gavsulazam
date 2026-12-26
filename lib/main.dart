@@ -1312,13 +1312,13 @@ class _KendinEkleScreenState extends State<KendinEkleScreen> {
                     Expanded(
                       child: OutlinedButton.icon(
                         onPressed: () async {
-                          final res = await FilePicker.platform.pickFiles(
+                          final pickedPdf = await FilePicker.pickFile(
                             type: FileType.custom,
                             allowedExtensions: ['pdf'],
                           );
-                          if (res != null && res.files.single.path != null) {
-                            final saved = await _copyToLocal(
-                                res.files.single.path!, 'pdf');
+                          if (pickedPdf != null && pickedPdf.path != null) {
+                            final saved =
+                                await _copyToLocal(pickedPdf.path!, 'pdf');
                             setDialogState(() => pdfPath = saved);
                           }
                         },
