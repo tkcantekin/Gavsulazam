@@ -1,5 +1,5 @@
 name: risalet
-description: Risalet - Namaz Vakitleri, Dua, Zikir ve Salavat Uygulamasi
+description: Risalet - Namaz Vakitleri, Dua, Zikir, Salavat ve Kutuphane
 publish_to: 'none'
 version: 1.0.0+1
 
@@ -20,6 +20,7 @@ dependencies:
   image_picker: ^1.1.2
   file_picker: ^13.0.0
   syncfusion_flutter_pdfviewer: '>=31.0.0 <37.0.0'
+  epub_view: ^3.3.0
 
 flutter:
   uses-material-design: true
