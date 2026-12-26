@@ -1556,11 +1556,13 @@ class _KutuphaneScreenState extends State<KutuphaneScreen> {
   }
 
   Future<void> _addBook() async {
-    final picked = await FilePicker.pickFile(
+    final result = await FilePicker.platform.pickFiles(
       type: FileType.custom,
       allowedExtensions: ['pdf', 'epub'],
     );
-    if (picked == null || picked.path == null) return;
+    if (result == null || result.files.isEmpty) return;
+    final picked = result.files.first;
+    if (picked.path == null) return;
 
     final srcPath = picked.path!;
     final lower = srcPath.toLowerCase();
@@ -1842,14 +1844,17 @@ class _KendinEkleScreenState extends State<KendinEkleScreen> {
                     Expanded(
                       child: OutlinedButton.icon(
                         onPressed: () async {
-                          final pickedPdf = await FilePicker.pickFile(
+                          final result = await FilePicker.platform.pickFiles(
                             type: FileType.custom,
                             allowedExtensions: ['pdf'],
                           );
-                          if (pickedPdf != null && pickedPdf.path != null) {
-                            final saved =
-                                await _copyToLocal(pickedPdf.path!, 'pdf');
-                            setDialogState(() => pdfPath = saved);
+                          if (result != null && result.files.isNotEmpty) {
+                            final pickedPdf = result.files.first;
+                            if (pickedPdf.path != null) {
+                              final saved =
+                                  await _copyToLocal(pickedPdf.path!, 'pdf');
+                              setDialogState(() => pdfPath = saved);
+                            }
                           }
                         },
                         icon: const Icon(Icons.picture_as_pdf),
