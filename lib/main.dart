@@ -13,6 +13,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:syncfusion_flutter_pdfviewer/pdfviewer.dart';
+import 'package:epub_view/epub_view.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -36,7 +37,7 @@ const List<String> turkiye81Il = [
   'Trabzon', 'Tunceli', 'Uşak', 'Van', 'Yalova', 'Yozgat', 'Zonguldak',
 ];
 
-// ==================== KALICI BİLDİRİM SERVİSİ (v22 Uyumlu) ====================
+// ==================== KALICI BİLDİRİM (SADECE GELECEK VAKİT & KALAN SÜRE) ====================
 class NotificationHelper {
   static final FlutterLocalNotificationsPlugin _plugin =
       FlutterLocalNotificationsPlugin();
@@ -49,39 +50,28 @@ class NotificationHelper {
   }
 
   static Future<void> showPersistentPrayerNotification({
-    required String city,
+    required String locationLabel,
     required String nextPrayerName,
     required String nextPrayerTime,
-    required Map<String, String> times,
+    required String remainingLabel,
   }) async {
-    final fullText =
-        'Sıradaki Vakit: $nextPrayerName ($nextPrayerTime)\n'
-        'İmsak: ${times['İmsak']}  |  Güneş: ${times['Güneş']}\n'
-        'Öğle: ${times['Öğle']}   |  İkindi: ${times['İkindi']}\n'
-        'Akşam: ${times['Akşam']}  |  Yatsı: ${times['Yatsı']}';
-
-    final androidDetails = AndroidNotificationDetails(
+    const androidDetails = AndroidNotificationDetails(
       'risalet_persistent_prayer',
       'Risalet Namaz Vakitleri',
-      channelDescription: 'Bildirim çubuğunda sabit 5 vakit gösterimi',
+      channelDescription: 'Bildirim çubuğunda gelecek namaz vakti ve kalan süre',
       importance: Importance.low,
       priority: Priority.low,
       ongoing: true,
       autoCancel: false,
       showWhen: false,
-      styleInformation: BigTextStyleInformation(
-        fullText,
-        contentTitle: 'Risalet • $city ($nextPrayerName: $nextPrayerTime)',
-        summaryText: '5 Vakit Namaz Takibi',
-      ),
     );
 
     await _plugin.show(
       id: 1001,
-      title: 'Risalet • $city | Sıradaki: $nextPrayerName ($nextPrayerTime)',
-      body:
-          'İmsak ${times['İmsak']} • Öğle ${times['Öğle']} • İkindi ${times['İkindi']} • Akşam ${times['Akşam']} • Yatsı ${times['Yatsı']}',
-      notificationDetails: NotificationDetails(android: androidDetails),
+      title: 'Sıradaki Vakit: $nextPrayerName ($nextPrayerTime)',
+      body: 'Kalan Süre: $remainingLabel • $locationLabel',
+      notificationDetails:
+          const NotificationDetails(android: androidDetails),
     );
   }
 
@@ -90,9 +80,13 @@ class NotificationHelper {
   }
 }
 
-// ==================== TEMA & YAZI TİPİ AYARLARI ====================
+// ==================== TEMA, KONUM & YAZI TİPİ AYARLARI ====================
 class AppSettings extends ChangeNotifier {
   String selectedCity = 'İstanbul';
+  String selectedDistrict = 'Fatih';
+  double? gpsLat;
+  double? gpsLng;
+
   String themePreset = 'krem_bordo'; // 'krem_bordo', 'kagit_yesil', 'ozel'
   Color customPrimary = const Color(0xFFB83232);
   Color customBg = const Color(0xFFF8F6F4);
@@ -103,6 +97,10 @@ class AppSettings extends ChangeNotifier {
   double latinFontSize = 15.0;
   double arabicFontSize = 26.0;
   bool persistentNotification = true;
+
+  String get locationLabel => selectedDistrict.isNotEmpty
+      ? '$selectedDistrict, $selectedCity'
+      : selectedCity;
 
   Color get backgroundColor {
     if (themePreset == 'kagit_yesil') return const Color(0xFFF1F5EE);
@@ -158,6 +156,9 @@ class AppSettings extends ChangeNotifier {
   Future<void> load() async {
     final prefs = await SharedPreferences.getInstance();
     selectedCity = prefs.getString('city') ?? 'İstanbul';
+    selectedDistrict = prefs.getString('district') ?? 'Fatih';
+    gpsLat = prefs.getDouble('gpsLat');
+    gpsLng = prefs.getDouble('gpsLng');
     themePreset = prefs.getString('themePreset') ?? 'krem_bordo';
     customPrimary = Color(prefs.getInt('customPrimary') ?? 0xFFB83232);
     customBg = Color(prefs.getInt('customBg') ?? 0xFFF8F6F4);
@@ -174,6 +175,14 @@ class AppSettings extends ChangeNotifier {
   Future<void> save() async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString('city', selectedCity);
+    await prefs.setString('district', selectedDistrict);
+    if (gpsLat != null && gpsLng != null) {
+      await prefs.setDouble('gpsLat', gpsLat!);
+      await prefs.setDouble('gpsLng', gpsLng!);
+    } else {
+      await prefs.remove('gpsLat');
+      await prefs.remove('gpsLng');
+    }
     await prefs.setString('themePreset', themePreset);
     await prefs.setInt('customPrimary', customPrimary.toARGB32());
     await prefs.setInt('customBg', customBg.toARGB32());
@@ -233,7 +242,7 @@ class _RisaletAppState extends State<RisaletApp> {
   }
 }
 
-// ==================== ORTAK KABUK (GERİ / KAPAT / ANA SAYFA) ====================
+// ==================== ORTAK KABUK (GERİ / KAPAT / ANA SAYFA / KÜTÜPHANE) ====================
 class RisaletShell extends StatefulWidget {
   final AppSettings settings;
   const RisaletShell({super.key, required this.settings});
@@ -278,23 +287,13 @@ class _RisaletShellState extends State<RisaletShell> {
 
     final pages = [
       HomeScreen(settings: s, onNavigate: _navigateTo),
+      DuaZikirSalavatScreen(settings: s, title: 'Duâlar', items: _sampleDuas),
+      DuaZikirSalavatScreen(settings: s, title: 'Zikir', items: _sampleZikirs),
       DuaZikirSalavatScreen(
-        settings: s,
-        title: 'Duâlar',
-        items: _sampleDuas,
-      ),
-      DuaZikirSalavatScreen(
-        settings: s,
-        title: 'Zikir',
-        items: _sampleZikirs,
-      ),
-      DuaZikirSalavatScreen(
-        settings: s,
-        title: 'Salavat-ı Şerife',
-        items: _sampleSalavats,
-      ),
+          settings: s, title: 'Salavat-ı Şerife', items: _sampleSalavats),
       KendinEkleScreen(settings: s, onGoHome: _goHome),
       AyarlarScreen(settings: s),
+      KutuphaneScreen(settings: s, onGoHome: _goHome),
     ];
 
     return PopScope(
@@ -321,6 +320,7 @@ class _RisaletShellState extends State<RisaletShell> {
             backgroundColor: s.cardColor,
             elevation: 0.5,
             surfaceTintColor: Colors.transparent,
+            automaticallyImplyLeading: false,
             leading: _currentIndex != 0
                 ? IconButton(
                     tooltip: 'Geri',
@@ -328,16 +328,9 @@ class _RisaletShellState extends State<RisaletShell> {
                         color: s.textPrimary, size: 20),
                     onPressed: _goBack,
                   )
-                : Padding(
-                    padding: const EdgeInsets.all(10),
-                    child: CircleAvatar(
-                      backgroundColor: s.primaryColor,
-                      child: const Icon(Icons.mosque,
-                          color: Colors.white, size: 18),
-                    ),
-                  ),
+                : null,
             title: Text(
-              'Risalet',
+              _currentIndex == 6 ? 'Kütüphane' : 'Risalet',
               style: s.getLatinStyle(
                   size: 20, weight: FontWeight.w700, color: s.primaryColor),
             ),
@@ -362,11 +355,18 @@ class _RisaletShellState extends State<RisaletShell> {
             ],
           ),
           body: pages[_currentIndex],
+          // Alt menüde yalnızca Ana Sayfa ve Kütüphane
           bottomNavigationBar: NavigationBar(
             backgroundColor: s.cardColor,
             indicatorColor: s.secondaryColor.withValues(alpha: 0.28),
-            selectedIndex: _currentIndex > 4 ? 0 : _currentIndex,
-            onDestinationSelected: _navigateTo,
+            selectedIndex: _currentIndex == 6 ? 1 : 0,
+            onDestinationSelected: (idx) {
+              if (idx == 0) {
+                _goHome();
+              } else {
+                _navigateTo(6);
+              }
+            },
             labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
             destinations: [
               NavigationDestination(
@@ -375,24 +375,10 @@ class _RisaletShellState extends State<RisaletShell> {
                 label: 'Ana Sayfa',
               ),
               NavigationDestination(
-                icon: Icon(Icons.menu_book_outlined, color: s.textSecondary),
-                selectedIcon: Icon(Icons.menu_book, color: s.primaryColor),
-                label: 'Duâ',
-              ),
-              NavigationDestination(
-                icon: Icon(Icons.fingerprint, color: s.textSecondary),
-                selectedIcon: Icon(Icons.fingerprint, color: s.primaryColor),
-                label: 'Zikir',
-              ),
-              NavigationDestination(
-                icon: Icon(Icons.auto_awesome_outlined, color: s.textSecondary),
-                selectedIcon: Icon(Icons.auto_awesome, color: s.primaryColor),
-                label: 'Salavat',
-              ),
-              NavigationDestination(
-                icon: Icon(Icons.note_add_outlined, color: s.textSecondary),
-                selectedIcon: Icon(Icons.note_add, color: s.primaryColor),
-                label: 'Kendin Ekle',
+                icon: Icon(Icons.local_library_outlined, color: s.textSecondary),
+                selectedIcon:
+                    Icon(Icons.local_library_rounded, color: s.primaryColor),
+                label: 'Kütüphane',
               ),
             ],
           ),
@@ -429,6 +415,7 @@ class _HomeScreenState extends State<HomeScreen> {
   bool _loading = false;
   String _nextPrayer = 'Öğle';
   String _remainingText = '--:--:--';
+  int _lastNotifiedMinute = -1;
   Timer? _timer;
 
   @override
@@ -446,12 +433,15 @@ class _HomeScreenState extends State<HomeScreen> {
     super.dispose();
   }
 
+  // İl + İlçe veya GPS Koordinatına Göre Namaz Vakitleri (Diyanet Metodu 13)
   Future<void> _fetchPrayerTimes() async {
     setState(() => _loading = true);
-    final city = widget.settings.selectedCity;
+    final s = widget.settings;
+    final city = s.selectedCity;
+    final district = s.selectedDistrict;
     final prefs = await SharedPreferences.getInstance();
-    final todayKey =
-        'vakit_${city}_${DateTime.now().toIso8601String().substring(0, 10)}';
+    final dateStr = DateTime.now().toIso8601String().substring(0, 10);
+    final todayKey = 'vakit_${city}_${district}_$dateStr';
 
     final cached = prefs.getString(todayKey);
     if (cached != null) {
@@ -462,15 +452,26 @@ class _HomeScreenState extends State<HomeScreen> {
           _loading = false;
         });
       }
-      _updateNextPrayer(updateNotif: true);
+      _updateNextPrayer(forceNotif: true);
       return;
     }
 
     try {
-      final uri = Uri.parse(
-        'https://api.aladhan.com/v1/timingsByCity?city=${Uri.encodeComponent(city)}&country=Turkey&method=13',
-      );
-      final res = await http.get(uri).timeout(const Duration(seconds: 8));
+      Uri uri;
+      if (s.gpsLat != null && s.gpsLng != null) {
+        uri = Uri.parse(
+          'https://api.aladhan.com/v1/timings?latitude=${s.gpsLat}&longitude=${s.gpsLng}&method=13',
+        );
+      } else {
+        final addr = district.isNotEmpty
+            ? '$district, $city, Turkey'
+            : '$city, Turkey';
+        uri = Uri.parse(
+          'https://api.aladhan.com/v1/timingsByAddress?address=${Uri.encodeComponent(addr)}&method=13',
+        );
+      }
+
+      final res = await http.get(uri).timeout(const Duration(seconds: 10));
       if (res.statusCode == 200) {
         final data = jsonDecode(res.body)['data']['timings'];
         final fetched = {
@@ -482,14 +483,15 @@ class _HomeScreenState extends State<HomeScreen> {
           'Yatsı': data['Isha'].toString().substring(0, 5),
         };
         await prefs.setString(todayKey, jsonEncode(fetched));
-        await prefs.setString('vakit_last_$city', jsonEncode(fetched));
+        await prefs.setString(
+            'vakit_last_${city}_$district', jsonEncode(fetched));
         if (mounted) {
           setState(() => _times = fetched);
-          _updateNextPrayer(updateNotif: true);
+          _updateNextPrayer(forceNotif: true);
         }
       }
     } catch (_) {
-      final last = prefs.getString('vakit_last_$city');
+      final last = prefs.getString('vakit_last_${city}_$district');
       if (last != null && mounted) {
         setState(() => _times = Map<String, String>.from(jsonDecode(last)));
       }
@@ -498,7 +500,7 @@ class _HomeScreenState extends State<HomeScreen> {
     }
   }
 
-  void _updateNextPrayer({bool updateNotif = false}) {
+  void _updateNextPrayer({bool forceNotif = false}) {
     final now = DateTime.now();
     String nextName = 'İmsak';
     DateTime? nextDt;
@@ -543,35 +545,97 @@ class _HomeScreenState extends State<HomeScreen> {
       });
     }
 
-    if (updateNotif && widget.settings.persistentNotification) {
+    if (widget.settings.persistentNotification &&
+        (forceNotif || now.minute != _lastNotifiedMinute)) {
+      _lastNotifiedMinute = now.minute;
+      final remLabel =
+          diff.inHours > 0 ? '${diff.inHours} sa ${diff.inMinutes % 60} dk' : '${diff.inMinutes} dk';
       NotificationHelper.showPersistentPrayerNotification(
-        city: widget.settings.selectedCity,
+        locationLabel: widget.settings.locationLabel,
         nextPrayerName: nextName,
         nextPrayerTime: _times[nextName]!,
-        times: _times,
+        remainingLabel: remLabel,
       );
     }
   }
 
-  Future<void> _detectCityWithGps() async {
+  Future<void> _detectLocationWithGps() async {
     final status = await Permission.locationWhenInUse.request();
     if (!status.isGranted) return;
     try {
       final pos = await Geolocator.getCurrentPosition();
       final placemarks =
           await placemarkFromCoordinates(pos.latitude, pos.longitude);
-      final adminArea = placemarks.first.administrativeArea ?? '';
-      final matched = turkiye81Il.firstWhere(
+      final pm = placemarks.first;
+      final adminArea = pm.administrativeArea ?? '';
+      final subAdmin = pm.subAdministrativeArea ?? '';
+      final locality = pm.locality ?? '';
+
+      final matchedCity = turkiye81Il.firstWhere(
         (il) => adminArea.toLowerCase().contains(il.toLowerCase()),
         orElse: () => widget.settings.selectedCity,
       );
-      widget.settings.selectedCity = matched;
+
+      final detectedDistrict =
+          subAdmin.isNotEmpty ? subAdmin : (locality.isNotEmpty ? locality : 'Merkez');
+
+      widget.settings.selectedCity = matchedCity;
+      widget.settings.selectedDistrict = detectedDistrict;
+      widget.settings.gpsLat = pos.latitude;
+      widget.settings.gpsLng = pos.longitude;
       await widget.settings.save();
       await _fetchPrayerTimes();
     } catch (_) {}
   }
 
-  void _openCityPicker() {
+  // TurkiyeAPI'den seçilen ilin ilçelerini çekip önbelleğe alır
+  Future<List<String>> _loadDistrictsForCity(String city) async {
+    final prefs = await SharedPreferences.getInstance();
+    final cacheKey = 'ilceler_$city';
+    final cached = prefs.getStringList(cacheKey);
+    if (cached != null && cached.isNotEmpty) return cached;
+
+    try {
+      // Önce iller listesinden il ID'sini bul
+      String? provincesRaw = prefs.getString('turkiye_provinces_map');
+      if (provincesRaw == null) {
+        final pRes = await http
+            .get(Uri.parse(
+                'https://api.turkiyeapi.dev/v2/provinces?fields=id,name&limit=100'))
+            .timeout(const Duration(seconds: 8));
+        if (pRes.statusCode == 200) {
+          final List data = jsonDecode(pRes.body)['data'];
+          final map = <String, int>{};
+          for (final item in data) {
+            map[item['name'].toString().toLowerCase()] = item['id'] as int;
+          }
+          provincesRaw = jsonEncode(map);
+          await prefs.setString('turkiye_provinces_map', provincesRaw);
+        }
+      }
+
+      if (provincesRaw != null) {
+        final map = Map<String, dynamic>.from(jsonDecode(provincesRaw));
+        final id = map[city.toLowerCase()];
+        if (id != null) {
+          final dRes = await http
+              .get(Uri.parse(
+                  'https://api.turkiyeapi.dev/v2/provinces/$id/districts?fields=name&limit=100'))
+              .timeout(const Duration(seconds: 8));
+          if (dRes.statusCode == 200) {
+            final List dData = jsonDecode(dRes.body)['data'];
+            final districts =
+                dData.map((e) => e['name'].toString()).toList()..sort();
+            await prefs.setStringList(cacheKey, districts);
+            return districts;
+          }
+        }
+      }
+    } catch (_) {}
+    return ['Merkez'];
+  }
+
+  void _openCityAndDistrictPicker() {
     String query = '';
     showModalBottomSheet(
       context: context,
@@ -591,6 +655,10 @@ class _HomeScreenState extends State<HomeScreen> {
               child: Column(
                 children: [
                   const SizedBox(height: 12),
+                  Text('1. Adım: İl Seçin (81 İl)',
+                      style: widget.settings
+                          .getLatinStyle(size: 15, weight: FontWeight.w700)),
+                  const SizedBox(height: 8),
                   Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 16),
                     child: TextField(
@@ -621,15 +689,13 @@ class _HomeScreenState extends State<HomeScreen> {
                                     ? FontWeight.w700
                                     : FontWeight.w500,
                               )),
-                          trailing: selected
-                              ? Icon(Icons.check_circle,
-                                  color: widget.settings.primaryColor)
-                              : null,
-                          onTap: () async {
-                            widget.settings.selectedCity = city;
-                            await widget.settings.save();
-                            if (ctx.mounted) Navigator.pop(ctx);
-                            _fetchPrayerTimes();
+                          trailing: Icon(Icons.chevron_right,
+                              color: selected
+                                  ? widget.settings.primaryColor
+                                  : widget.settings.textSecondary),
+                          onTap: () {
+                            Navigator.pop(ctx);
+                            _openDistrictPicker(city);
                           },
                         );
                       },
@@ -644,6 +710,127 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
+  void _openDistrictPicker(String chosenCity) {
+    String query = '';
+    final manualCtrl = TextEditingController();
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: widget.settings.cardColor,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (ctx) {
+        return FutureBuilder<List<String>>(
+          future: _loadDistrictsForCity(chosenCity),
+          builder: (ctx, snap) {
+            return StatefulBuilder(
+              builder: (ctx, setModalState) {
+                final districts = snap.data ?? [];
+                final filtered = districts
+                    .where((d) => d.toLowerCase().contains(query.toLowerCase()))
+                    .toList();
+                return SizedBox(
+                  height: MediaQuery.of(ctx).size.height * 0.72,
+                  child: Column(
+                    children: [
+                      const SizedBox(height: 12),
+                      Text('2. Adım: $chosenCity İlçesini Seçin',
+                          style: widget.settings.getLatinStyle(
+                              size: 15, weight: FontWeight.w700)),
+                      const SizedBox(height: 8),
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 16),
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: TextField(
+                                controller: manualCtrl,
+                                decoration: InputDecoration(
+                                  hintText: 'İlçe ara veya elle yaz...',
+                                  prefixIcon: const Icon(Icons.search),
+                                  filled: true,
+                                  fillColor: widget.settings.backgroundColor,
+                                  border: OutlineInputBorder(
+                                    borderRadius: BorderRadius.circular(12),
+                                    borderSide: BorderSide.none,
+                                  ),
+                                ),
+                                onChanged: (v) =>
+                                    setModalState(() => query = v),
+                              ),
+                            ),
+                            if (manualCtrl.text.trim().isNotEmpty) ...[
+                              const SizedBox(width: 8),
+                              ElevatedButton(
+                                style: ElevatedButton.styleFrom(
+                                  backgroundColor:
+                                      widget.settings.primaryColor,
+                                  foregroundColor: Colors.white,
+                                ),
+                                onPressed: () async {
+                                  await _applyLocation(
+                                      chosenCity, manualCtrl.text.trim());
+                                  if (ctx.mounted) Navigator.pop(ctx);
+                                },
+                                child: const Text('Seç'),
+                              ),
+                            ],
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      if (snap.connectionState == ConnectionState.waiting)
+                        const Expanded(
+                            child: Center(child: CircularProgressIndicator()))
+                      else
+                        Expanded(
+                          child: ListView.builder(
+                            itemCount: filtered.length,
+                            itemBuilder: (_, i) {
+                              final dist = filtered[i];
+                              final isSelected =
+                                  chosenCity == widget.settings.selectedCity &&
+                                      dist == widget.settings.selectedDistrict;
+                              return ListTile(
+                                title: Text(dist,
+                                    style: widget.settings.getLatinStyle(
+                                      weight: isSelected
+                                          ? FontWeight.w700
+                                          : FontWeight.w500,
+                                    )),
+                                trailing: isSelected
+                                    ? Icon(Icons.check_circle,
+                                        color: widget.settings.primaryColor)
+                                    : null,
+                                onTap: () async {
+                                  await _applyLocation(chosenCity, dist);
+                                  if (ctx.mounted) Navigator.pop(ctx);
+                                },
+                              );
+                            },
+                          ),
+                        ),
+                    ],
+                  ),
+                );
+              },
+            );
+          },
+        );
+      },
+    );
+  }
+
+  Future<void> _applyLocation(String city, String district) async {
+    widget.settings.selectedCity = city;
+    widget.settings.selectedDistrict = district;
+    widget.settings.gpsLat = null;
+    widget.settings.gpsLng = null;
+    await widget.settings.save();
+    await _fetchPrayerTimes();
+  }
+
   @override
   Widget build(BuildContext context) {
     final s = widget.settings;
@@ -651,6 +838,7 @@ class _HomeScreenState extends State<HomeScreen> {
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
+        // 1. KONUM (İLÇE + İL) VE GPS BARI
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
           decoration: BoxDecoration(
@@ -671,40 +859,42 @@ class _HomeScreenState extends State<HomeScreen> {
               const SizedBox(width: 8),
               Expanded(
                 child: InkWell(
-                  onTap: _openCityPicker,
+                  onTap: _openCityAndDistrictPicker,
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text('Seçili İl (Diyanet Metodu)',
+                      Text('Konum (İlçe / İl • Diyanet Metodu)',
                           style: s.getLatinStyle(
                               size: 11, color: s.textSecondary)),
                       Text(
-                        s.selectedCity,
+                        s.locationLabel,
                         style: s.getLatinStyle(
-                            size: 16, weight: FontWeight.w700),
+                            size: 15.5, weight: FontWeight.w700),
                       ),
                     ],
                   ),
                 ),
               ),
               TextButton.icon(
-                onPressed: _openCityPicker,
+                onPressed: _openCityAndDistrictPicker,
                 icon: Icon(Icons.expand_more, color: s.primaryColor),
-                label: Text('İl Seç',
+                label: Text('Seç',
                     style: s.getLatinStyle(
                         size: 13,
                         weight: FontWeight.w600,
                         color: s.primaryColor)),
               ),
               IconButton(
-                tooltip: 'GPS ile Bul',
-                onPressed: _detectCityWithGps,
+                tooltip: 'GPS ile Konumumu Bul',
+                onPressed: _detectLocationWithGps,
                 icon: Icon(Icons.my_location_rounded, color: s.primaryColor),
               ),
             ],
           ),
         ),
         const SizedBox(height: 14),
+
+        // 2. SIRADAKİ NAMAZ KARTI
         Container(
           padding: const EdgeInsets.all(18),
           decoration: BoxDecoration(
@@ -786,6 +976,8 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
         ),
         const SizedBox(height: 14),
+
+        // 3. GÜNLÜK NAMAZ VAKİTLERİ
         Container(
           padding: const EdgeInsets.all(14),
           decoration: BoxDecoration(
@@ -844,6 +1036,8 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
         ),
         const SizedBox(height: 16),
+
+        // 4. BÖLÜMLER (ALT YAZISIZ & İSİMLER TAM GÖRÜNÜR)
         Text('Bölümler',
             style: s.getLatinStyle(size: 15, weight: FontWeight.w700)),
         const SizedBox(height: 10),
@@ -851,7 +1045,7 @@ class _HomeScreenState extends State<HomeScreen> {
           crossAxisCount: 2,
           shrinkWrap: true,
           physics: const NeverScrollableScrollPhysics(),
-          childAspectRatio: 1.75,
+          childAspectRatio: 1.55,
           mainAxisSpacing: 10,
           crossAxisSpacing: 10,
           children: [
@@ -859,28 +1053,24 @@ class _HomeScreenState extends State<HomeScreen> {
               s: s,
               icon: Icons.menu_book_rounded,
               title: 'Duâ',
-              subtitle: 'Okudum & Adet',
               onTap: () => widget.onNavigate(1),
             ),
             _moduleCard(
               s: s,
               icon: Icons.fingerprint_rounded,
               title: 'Zikir',
-              subtitle: 'Sayaç & Hedef',
               onTap: () => widget.onNavigate(2),
             ),
             _moduleCard(
               s: s,
               icon: Icons.auto_awesome_rounded,
               title: 'Salavat-ı Şerife',
-              subtitle: 'Okudum & Adet',
               onTap: () => widget.onNavigate(3),
             ),
             _moduleCard(
               s: s,
               icon: Icons.note_add_rounded,
               title: 'Kendin Ekle',
-              subtitle: 'Resim & PDF Ekle',
               onTap: () => widget.onNavigate(4),
             ),
           ],
@@ -893,20 +1083,20 @@ class _HomeScreenState extends State<HomeScreen> {
     required AppSettings s,
     required IconData icon,
     required String title,
-    required String subtitle,
     required VoidCallback onTap,
   }) {
     return InkWell(
       onTap: onTap,
       borderRadius: BorderRadius.circular(14),
       child: Container(
-        padding: const EdgeInsets.all(14),
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12),
         decoration: BoxDecoration(
           color: s.cardColor,
           borderRadius: BorderRadius.circular(14),
           border: Border.all(color: const Color(0xFFE8E4DF)),
         ),
-        child: Row(
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
           children: [
             Container(
               padding: const EdgeInsets.all(10),
@@ -916,22 +1106,12 @@ class _HomeScreenState extends State<HomeScreen> {
               ),
               child: Icon(icon, color: s.primaryColor, size: 24),
             ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(title,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: s.getLatinStyle(size: 14, weight: FontWeight.w700)),
-                  Text(subtitle,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: s.getLatinStyle(size: 11, color: s.textSecondary)),
-                ],
-              ),
+            const SizedBox(height: 8),
+            Text(
+              title,
+              textAlign: TextAlign.center,
+              maxLines: 2,
+              style: s.getLatinStyle(size: 14, weight: FontWeight.w700),
             ),
           ],
         ),
@@ -1169,7 +1349,7 @@ class _DuaZikirSalavatScreenState extends State<DuaZikirSalavatScreen> {
   }
 }
 
-// ==================== PDF GÖRÜNTÜLEYİCİ SAYFASI ====================
+// ==================== PDF & EPUB OKUYUCU SAYFALARI ====================
 class PdfReaderPage extends StatelessWidget {
   final String title;
   final String pdfPath;
@@ -1214,6 +1394,356 @@ class PdfReaderPage extends StatelessWidget {
         ],
       ),
       body: SfPdfViewer.file(File(pdfPath)),
+    );
+  }
+}
+
+class EpubReaderPage extends StatefulWidget {
+  final String bookId;
+  final String title;
+  final String epubPath;
+  final AppSettings settings;
+  final VoidCallback onGoHome;
+
+  const EpubReaderPage({
+    super.key,
+    required this.bookId,
+    required this.title,
+    required this.epubPath,
+    required this.settings,
+    required this.onGoHome,
+  });
+
+  @override
+  State<EpubReaderPage> createState() => _EpubReaderPageState();
+}
+
+class _EpubReaderPageState extends State<EpubReaderPage> {
+  EpubController? _epubController;
+
+  @override
+  void initState() {
+    super.initState();
+    _initReader();
+  }
+
+  Future<void> _initReader() async {
+    final prefs = await SharedPreferences.getInstance();
+    final savedCfi = prefs.getString('epub_cfi_${widget.bookId}');
+    if (!mounted) return;
+    setState(() {
+      _epubController = EpubController(
+        document: EpubDocument.openFile(File(widget.epubPath)),
+        epubCfi: savedCfi,
+      );
+    });
+  }
+
+  Future<void> _saveReadingPosition() async {
+    final ctrl = _epubController;
+    if (ctrl == null) return;
+    final cfi = ctrl.generateEpubCfi();
+    if (cfi != null) {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString('epub_cfi_${widget.bookId}', cfi);
+    }
+  }
+
+  @override
+  void dispose() {
+    _saveReadingPosition();
+    _epubController?.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final s = widget.settings;
+    final ctrl = _epubController;
+
+    return Scaffold(
+      appBar: AppBar(
+        backgroundColor: s.cardColor,
+        leading: IconButton(
+          tooltip: 'Geri',
+          icon: Icon(Icons.arrow_back_ios_new, color: s.textPrimary, size: 20),
+          onPressed: () {
+            _saveReadingPosition();
+            Navigator.pop(context);
+          },
+        ),
+        title: Text(widget.title,
+            style: s.getLatinStyle(size: 16, weight: FontWeight.w700)),
+        actions: [
+          if (ctrl != null)
+            Builder(
+              builder: (ctx) => IconButton(
+                tooltip: 'İçindekiler',
+                icon: Icon(Icons.list_alt_rounded, color: s.textPrimary),
+                onPressed: () => Scaffold.of(ctx).openEndDrawer(),
+              ),
+            ),
+          IconButton(
+            tooltip: 'Ana Sayfa',
+            icon: Icon(Icons.home_rounded, color: s.primaryColor),
+            onPressed: () {
+              _saveReadingPosition();
+              Navigator.pop(context);
+              widget.onGoHome();
+            },
+          ),
+          IconButton(
+            tooltip: 'Kapat',
+            icon: Icon(Icons.close_rounded, color: s.textSecondary),
+            onPressed: () {
+              _saveReadingPosition();
+              Navigator.pop(context);
+            },
+          ),
+        ],
+      ),
+      endDrawer: ctrl == null
+          ? null
+          : Drawer(
+              child: SafeArea(
+                child: EpubViewTableOfContents(controller: ctrl),
+              ),
+            ),
+      body: ctrl == null
+          ? const Center(child: CircularProgressIndicator())
+          : EpubView(controller: ctrl),
+    );
+  }
+}
+
+// ==================== KÜTÜPHANE BÖLÜMÜ (.EPUB & .PDF) ====================
+class KutuphaneScreen extends StatefulWidget {
+  final AppSettings settings;
+  final VoidCallback onGoHome;
+
+  const KutuphaneScreen({
+    super.key,
+    required this.settings,
+    required this.onGoHome,
+  });
+
+  @override
+  State<KutuphaneScreen> createState() => _KutuphaneScreenState();
+}
+
+class _KutuphaneScreenState extends State<KutuphaneScreen> {
+  List<Map<String, dynamic>> _books = [];
+
+  @override
+  void initState() {
+    super.initState();
+    _loadBooks();
+  }
+
+  Future<void> _loadBooks() async {
+    final prefs = await SharedPreferences.getInstance();
+    final raw = prefs.getString('kutuphane_books');
+    if (raw != null) {
+      setState(() {
+        _books = List<Map<String, dynamic>>.from(jsonDecode(raw));
+      });
+    }
+  }
+
+  Future<void> _saveBooks() async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString('kutuphane_books', jsonEncode(_books));
+  }
+
+  Future<void> _addBook() async {
+    final picked = await FilePicker.pickFile(
+      type: FileType.custom,
+      allowedExtensions: ['pdf', 'epub'],
+    );
+    if (picked == null || picked.path == null) return;
+
+    final srcPath = picked.path!;
+    final lower = srcPath.toLowerCase();
+    final ext = lower.endsWith('.epub') ? 'epub' : 'pdf';
+    final fileName = picked.name;
+    final defaultTitle = fileName.replaceAll(
+      RegExp(r'\.(pdf|epub)$', caseSensitive: false),
+      '',
+    );
+
+    final dir = await getApplicationDocumentsDirectory();
+    final id = DateTime.now().millisecondsSinceEpoch.toString();
+    final destPath = '${dir.path}/risalet_book_$id.$ext';
+    await File(srcPath).copy(destPath);
+
+    setState(() {
+      _books.insert(0, {
+        'id': id,
+        'title': defaultTitle,
+        'path': destPath,
+        'ext': ext,
+      });
+    });
+    await _saveBooks();
+  }
+
+  Future<void> _renameBook(int index) async {
+    final ctrl = TextEditingController(text: _books[index]['title'] ?? '');
+    await showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Kitap Adını Düzenle'),
+        content: TextField(
+          controller: ctrl,
+          decoration: const InputDecoration(labelText: 'Kitap Adı'),
+        ),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(ctx), child: const Text('İptal')),
+          ElevatedButton(
+            onPressed: () async {
+              if (ctrl.text.trim().isNotEmpty) {
+                setState(() => _books[index]['title'] = ctrl.text.trim());
+                await _saveBooks();
+              }
+              if (ctx.mounted) Navigator.pop(ctx);
+            },
+            child: const Text('Kaydet'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _openBook(Map<String, dynamic> book) {
+    final path = book['path'] as String;
+    if (!File(path).existsSync()) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Kitap dosyası bulunamadı.')),
+      );
+      return;
+    }
+
+    if (book['ext'] == 'epub') {
+      Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (_) => EpubReaderPage(
+            bookId: book['id'] ?? 'book',
+            title: book['title'] ?? 'E-Kitap',
+            epubPath: path,
+            settings: widget.settings,
+            onGoHome: widget.onGoHome,
+          ),
+        ),
+      );
+    } else {
+      Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (_) => PdfReaderPage(
+            title: book['title'] ?? 'PDF Kitap',
+            pdfPath: path,
+            settings: widget.settings,
+            onGoHome: widget.onGoHome,
+          ),
+        ),
+      );
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final s = widget.settings;
+    return Scaffold(
+      backgroundColor: Colors.transparent,
+      floatingActionButton: FloatingActionButton.extended(
+        backgroundColor: s.primaryColor,
+        foregroundColor: Colors.white,
+        onPressed: _addBook,
+        icon: const Icon(Icons.upload_file_rounded),
+        label: const Text('E-Kitap Yükle (.epub / .pdf)'),
+      ),
+      body: _books.isEmpty
+          ? Center(
+              child: Padding(
+                padding: const EdgeInsets.all(24),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(Icons.local_library_rounded,
+                        size: 56, color: s.primaryColor.withValues(alpha: 0.6)),
+                    const SizedBox(height: 12),
+                    Text(
+                      'Kütüphaneniz henüz boş.\nSağ alttaki butondan .EPUB veya .PDF e-kitap yükleyip okuyabilirsiniz.',
+                      textAlign: TextAlign.center,
+                      style: s.getLatinStyle(color: s.textSecondary),
+                    ),
+                  ],
+                ),
+              ),
+            )
+          : ListView.builder(
+              padding: const EdgeInsets.fromLTRB(16, 16, 16, 90),
+              itemCount: _books.length,
+              itemBuilder: (_, i) {
+                final book = _books[i];
+                final isEpub = book['ext'] == 'epub';
+                return Card(
+                  color: s.cardColor,
+                  margin: const EdgeInsets.only(bottom: 12),
+                  child: ListTile(
+                    onTap: () => _openBook(book),
+                    leading: CircleAvatar(
+                      backgroundColor: isEpub
+                          ? s.secondaryColor.withValues(alpha: 0.35)
+                          : s.primaryColor.withValues(alpha: 0.12),
+                      child: Text(
+                        isEpub ? 'EPUB' : 'PDF',
+                        style: s.getLatinStyle(
+                          size: 11,
+                          weight: FontWeight.w800,
+                          color: isEpub ? const Color(0xFF4B370B) : s.primaryColor,
+                        ),
+                      ),
+                    ),
+                    title: Text(
+                      book['title'] ?? 'Kitap',
+                      style: s.getLatinStyle(size: 15, weight: FontWeight.w700),
+                    ),
+                    subtitle: Text(
+                      isEpub ? 'E-Kitap (EPUB) • Okumak için dokunun' : 'PDF Kitap • Okumak için dokunun',
+                      style: s.getLatinStyle(size: 12, color: s.textSecondary),
+                    ),
+                    trailing: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        IconButton(
+                          tooltip: 'Adını Düzenle',
+                          icon: Icon(Icons.edit, color: s.primaryColor, size: 20),
+                          onPressed: () => _renameBook(i),
+                        ),
+                        IconButton(
+                          tooltip: 'Sil',
+                          icon: const Icon(Icons.delete_outline,
+                              color: Colors.red, size: 20),
+                          onPressed: () async {
+                            final f = File(book['path'] ?? '');
+                            if (f.existsSync()) {
+                              try {
+                                await f.delete();
+                              } catch (_) {}
+                            }
+                            setState(() => _books.removeAt(i));
+                            await _saveBooks();
+                          },
+                        ),
+                      ],
+                    ),
+                  ),
+                );
+              },
+            ),
     );
   }
 }
@@ -1505,19 +2035,19 @@ class AyarlarScreen extends StatelessWidget {
   const AyarlarScreen({super.key, required this.settings});
 
   static const List<Color> _paletteColors = [
-    Color(0xFFB83232), // Koyu Bordo
-    Color(0xFF2B5B45), // Kağıt Yeşil
-    Color(0xFF1E4E79), // Lacivert
-    Color(0xFF6B4226), // Kahve
-    Color(0xFF4A3B69), // Mürdüm
-    Color(0xFF1F1F1F), // Antrasit
+    Color(0xFFB83232),
+    Color(0xFF2B5B45),
+    Color(0xFF1E4E79),
+    Color(0xFF6B4226),
+    Color(0xFF4A3B69),
+    Color(0xFF1F1F1F),
   ];
 
   static const List<Color> _bgOptions = [
-    Color(0xFFF8F6F4), // Krem
-    Color(0xFFF1F5EE), // Kağıt Yeşil Açık
-    Color(0xFFF3EFE6), // Eskitme Kağıt
-    Color(0xFFEEF2F6), // Açık Buz
+    Color(0xFFF8F6F4),
+    Color(0xFFF1F5EE),
+    Color(0xFFF3EFE6),
+    Color(0xFFEEF2F6),
   ];
 
   @override
@@ -1703,7 +2233,7 @@ class AyarlarScreen extends StatelessWidget {
         Text('Kalıcı Bildirim Çubuğu ve İzinler',
             style: s.getLatinStyle(size: 16, weight: FontWeight.w700)),
         SwitchListTile(
-          title: const Text('Kalıcı Bildirim Çubuğu (5 Vakit)'),
+          title: const Text('Kalıcı Bildirim Çubuğu (Sıradaki Vakit)'),
           value: s.persistentNotification,
           onChanged: (v) async {
             s.persistentNotification = v;
