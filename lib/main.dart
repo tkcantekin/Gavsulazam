@@ -13,7 +13,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:syncfusion_flutter_pdfviewer/pdfviewer.dart';
-import 'package:epub_view/epub_view.dart';
+import 'package:epub_view/epub_view.dart' hide Image;
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
