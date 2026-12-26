@@ -18,9 +18,12 @@ dependencies:
   flutter_local_notifications: ^22.0.0
   permission_handler: '>=11.3.0 <13.0.0'
   image_picker: ^1.1.2
-  file_picker: ^10.2.4
+  file_picker: ^13.0.0
   syncfusion_flutter_pdfviewer: '>=31.0.0 <37.0.0'
   epub_view: ^3.3.0
+
+dependency_overrides:
+  html: 0.15.6
 
 flutter:
   uses-material-design: true
