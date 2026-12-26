@@ -1119,7 +1119,6 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 }
-
 // ==================== DUÂ / ZİKİR / SALAVAT EKRANI ====================
 class IcerikModel {
   final String id;
@@ -1261,7 +1260,7 @@ const _sampleDuas = [
     id: 'dua_keep_hayir_ser',
     baslik: 'Hayır ve Şer Duâsı',
     okunusu:
-        'Allahümme inni es’elüke minelhayri küllihi âcilihi ve âcilihi mâ alimtü minhü ve mâ lem a’lem ve eûzü bike min şerri küllihi âcilihi ve âcilihi mâ alimtü minhü ve mâ lem a’lem.',
+        'Allahümme inni es’elüke minelhayri küllihi âcilihi ve âcilihi mâ alimtü minhü ve mâ lem a’lem ve eûzü bike min şerri küllihi âcilihi mâ alimtü minhü ve mâ lem a’lem.',
     meal:
         'Allâh’ım! Ben hayrın her çeşidini; âcil olanını ve geç olanını, bildiğim ve bilmediğim her türlü iyiliği Sen’den istiyorum. Her türlü şerden; âcil olanından ve geç olanından, bildiğim ve bilmediğim bütün kötülüklerden de Sana sığınıyorum.',
   ),
@@ -1363,11 +1362,11 @@ const _sampleDuas = [
     id: 'dua_keep_amenerrasulu',
     baslik: 'Âmenerresûlü (Bakara 285-286)',
     arapca:
-        'بِسْمِ اللّٰهِ الرَّحْمٰنِ الرَّحِيمِ\nاٰمَنَ الرَّسُولُ بِمَٓا اُنْزِلَ اِلَيْهِ مِنْ رَبِّه۪ وَالْمُؤْمِنُونَۜ كُلٌّ اٰمَنَ بِاللّٰهِ وَمَلٰٓئِكَتِه۪ وَكُتُبِه۪ وَرُسُلِه۪ۜ لَا نُفَرِّقُ بَيْنَ اَحَدٍ مِنْ رُسُلِه۪۠ وَقَالُوا سَمِعْنَا وَاَطَعْنَا غُفْرَانَكَ رَبَّنَا وَاِلَيْكَ الْمَص۪يرُ ﴿٢٨٥﴾ لَا يُكَلِّفُ اللّٰهُ نَفْساً اِلَّا وُسْعَهَاۜ لَهَا مَا كَسَبَتْ وَعَلَيْهَا مَا اكْتَسَبَتْۜ رَبَّنَا لَا تُؤَاخِذْنَٓا اِنْ نَس۪ينَٓا اَوْ اَخْطَاْنَاۚ رَبَّنَا وَلَا تَحْمِلْ عَلَيْنَٓا اِصْراً كَمَا حَمَلْتَهُ عَلَى الَّذ۪ينَ مِنْ قَبْلِنَاۚ رَبَّنَا وَلَا تُحَمِّلْنَا مَا لَا طَاقَةَ لَنَا بِه۪ۚ وَاعْفُ عَنَّا۠ وَاغْفِرْ لَنَا۠ وَارْحَمْنَٓا۠ اَنْتَ مَوْلٰينَا فَانْصُرْنَا عَلَى الْقَوْمِ الْكَافِر۪ينَ ﴿٢٨٦﴾',
+        'بِسْمِ اللّٰهِ الرَّحْمٰنِ الرَّح۪يمِ\nاٰمَنَ الرَّسُولُ بِمَٓا اُنْزِلَ اِلَيْهِ مِنْ رَبِّه۪ وَالْمُؤْمِنُونَۜ كُلٌّ اٰمَنَ بِاللّٰهِ وَمَلٰٓئِكَتِه۪ وَكُتُبِه۪ وَرُسُلِه۪ۜ لَا نُفَرِّقُ بَيْنَ اَحَدٍ مِنْ رُسُلِه۪۠ وَقَالُوا سَمِعْنَا وَاَطَعْنَا غُفْرَانَكَ رَبَّنَا وَاِلَيْكَ الْمَص۪يرُ ﴿٢٨٥﴾ لَا يُكَلِّفُ اللّٰهُ نَفْساً اِلَّا وُسْعَهَاۜ لَهَا مَا كَسَبَتْ وَعَلَيْهَا مَا اكْتَسَبَتْۜ رَبَّنَا لَا تُؤَاخِذْنَٓا اِنْ نَس۪ينَٓا اَوْ اَخْطَاْنَاۚ رَبَّنَا وَلَا تَحْمِلْ عَلَيْنَٓا اِصْراً كَمَا حَمَلْتَهُ عَلَى الَّذ۪ينَ مِنْ قَبْلِنَاۚ رَبَّنَا وَلَا تُحَمِّلْنَا مَا لَا طَاقَةَ لَنَا بِه۪ۚ وَاعْفُ عَنَّا۠ وَاغْفِرْ لَنَا۠ وَارْحَمْنَٓا۠ اَنْتَ مَوْلٰينَا فَانْصُرْنَا عَلَى الْقَوْمِ الْكَافِر۪ينَ ﴿٢٨٦﴾',
     okunusu:
         "Âmene-rrasûlu bimâ unzile ileyhi min rabbihi velmuminûn kullun âmene bi(A)llâhi ve melâ-iketihi ve kutubihi ve rusulihi lâ nuferriku beyne ehadin min rusulih ve kâlû semi'nâ ve ata'nâ ġufrâneke rabbenâ ve-ileyke-lmasîr. Lâ yukellifu(A)llâhu nefsen illâ vus'ahâ lehâ mâ kesebet ve'aleyhâ me-ktesebet rabbenâ lâ tu-âhiżnâ in nesînâ ev ahtanâ rabbenâ velâ tahmil 'aleynâ isran kemâ hameltehu 'ale-lleżîne min kablinâ(c) rabbenâ velâ tuhammilnâ mâ lâ tâkate lenâ bih(i) va'fu 'annâ vaġfir lenâ verhamnâ ente mevlânâ fensurnâ 'ale-lkavmi-lkâfirîn.",
     meal:
-        'Resul, Rabbinden kendisine indirilene inanmıştır; müminler de. Hepsi; Allah\'a, onun meleklerine, kitaplarına, resullerine inanmışlardır. Allah\'ın resullerinden hiçbirini ötekinden ayırmayız. Şöyle demişlerdi: "Dinledik, boyun eğdik. Affet bizi, ey Rabbimiz. Dönüş yalnız sanadır." Allah hiçbir benliğe, yaratılış kapasitesinin üstünde bir yük yüklemez/teklifte bulunmaz. Her benliğin yaptığı iyilik kendi lehine, işlediği kötülük kendi aleyhinedir / kişinin hem kendisini hem başkaları için kazandığı onun lehine, yalnız kendi nefsi için kazandığı onun aleyhinedir; başkalarının sırtından kazandığı aleyhinedir. "Ey Rabbimiz! Unutur yahut hata edersek bizi hesaba çekme. Ey Rabbimiz! Bize, bizden öncekilere yüklediğin gibi ağır yük yükleme. Ey Rabbimiz! Bize, güç yetiremeyeceğimiz şeyleri de yükleme. Affet bizi, bağışla bizi, acı bizi. Sen bizim Mevlâ\'mızsın. Gerçeği örten nankörler/inkârcılar topluluğuna karşı yardım et bize!"',
+        'Resul, Rabbinden kendisine indirilene inanmıştır; müminler de. Hepsi; Allah\'a, onun meleklerine, kitaplarına, resullerine inanmışlardır. Allah\'ın resullerinden hiçbirini ötekinden ayırmayız. Şöyle demişlerdi: "Dinledik, boyun eğdik. Affet bizi, ey Rabbimiz. Dönüş yalnız sanadır." Allah hiçbir benliğe, yaratılış kapasitesinin üstünde bir yük yüklemez. Her benliğin yaptığı iyilik kendi lehine, işlediği kötülük kendi aleyhinedir. "Ey Rabbimiz! Unutur yahut hata edersek bizi hesaba çekme. Ey Rabbimiz! Bize, bizden öncekilere yüklediğin gibi ağır yük yükleme. Ey Rabbimiz! Bize, güç yetiremeyeceğimiz şeyleri de yükleme. Affet bizi, bağışla bizi, acı bize. Sen bizim Mevlâ\'mızsın. Gerçeği örten nankörler topluluğuna karşı yardım et bize!"',
   ),
   IcerikModel(
     id: 'dua_1',
@@ -1573,7 +1572,6 @@ const _sampleSalavats = [
         'Allah’ım! Ümmî Nebî Efendimiz Muhammed’e, âline ve ashâbına salât ve selâm eyle.',
   ),
 ];
-
 class DuaZikirSalavatScreen extends StatefulWidget {
   final AppSettings settings;
   final String title;
@@ -1994,3 +1992,670 @@ class _KutuphaneScreenState extends State<KutuphaneScreen> {
         content: TextField(
           controller: ctrl,
           decoration: const InputDecoration(labelText: 'Kitap Adı'),
+        ),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(ctx), child: const Text('İptal')),
+          ElevatedButton(
+            onPressed: () async {
+              if (ctrl.text.trim().isNotEmpty) {
+                setState(() => _books[index]['title'] = ctrl.text.trim());
+                await _saveBooks();
+              }
+              if (ctx.mounted) Navigator.pop(ctx);
+            },
+            child: const Text('Kaydet'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _openBook(Map<String, dynamic> book) {
+    final path = book['path'] as String;
+    if (!File(path).existsSync()) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Kitap dosyası bulunamadı.')),
+      );
+      return;
+    }
+
+    if (book['ext'] == 'epub') {
+      Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (_) => EpubReaderPage(
+            bookId: book['id'] ?? 'book',
+            title: book['title'] ?? 'E-Kitap',
+            epubPath: path,
+            settings: widget.settings,
+            onGoHome: widget.onGoHome,
+          ),
+        ),
+      );
+    } else {
+      Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (_) => PdfReaderPage(
+            title: book['title'] ?? 'PDF Kitap',
+            pdfPath: path,
+            settings: widget.settings,
+            onGoHome: widget.onGoHome,
+          ),
+        ),
+      );
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final s = widget.settings;
+    return Scaffold(
+      backgroundColor: Colors.transparent,
+      floatingActionButton: FloatingActionButton.extended(
+        backgroundColor: s.primaryColor,
+        foregroundColor: Colors.white,
+        onPressed: _addBook,
+        icon: const Icon(Icons.upload_file_rounded),
+        label: const Text('E-Kitap Yükle (.epub / .pdf)'),
+      ),
+      body: _books.isEmpty
+          ? Center(
+              child: Padding(
+                padding: const EdgeInsets.all(24),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(Icons.local_library_rounded,
+                        size: 56, color: s.primaryColor.withValues(alpha: 0.6)),
+                    const SizedBox(height: 12),
+                    Text(
+                      'Kütüphaneniz henüz boş.\nSağ alttaki butondan .EPUB veya .PDF e-kitap yükleyip okuyabilirsiniz.',
+                      textAlign: TextAlign.center,
+                      style: s.getLatinStyle(color: s.textSecondary),
+                    ),
+                  ],
+                ),
+              ),
+            )
+          : ListView.builder(
+              padding: const EdgeInsets.fromLTRB(16, 16, 16, 90),
+              itemCount: _books.length,
+              itemBuilder: (_, i) {
+                final book = _books[i];
+                final isEpub = book['ext'] == 'epub';
+                return Card(
+                  color: s.cardColor,
+                  margin: const EdgeInsets.only(bottom: 12),
+                  child: ListTile(
+                    onTap: () => _openBook(book),
+                    leading: CircleAvatar(
+                      backgroundColor: isEpub
+                          ? s.secondaryColor.withValues(alpha: 0.35)
+                          : s.primaryColor.withValues(alpha: 0.12),
+                      child: Text(
+                        isEpub ? 'EPUB' : 'PDF',
+                        style: s.getLatinStyle(
+                          size: 11,
+                          weight: FontWeight.w800,
+                          color: isEpub ? const Color(0xFF4B370B) : s.primaryColor,
+                        ),
+                      ),
+                    ),
+                    title: Text(
+                      book['title'] ?? 'Kitap',
+                      style: s.getLatinStyle(size: 15, weight: FontWeight.w700),
+                    ),
+                    subtitle: Text(
+                      isEpub ? 'E-Kitap (EPUB) • Okumak için dokunun' : 'PDF Kitap • Okumak için dokunun',
+                      style: s.getLatinStyle(size: 12, color: s.textSecondary),
+                    ),
+                    trailing: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        IconButton(
+                          tooltip: 'Adını Düzenle',
+                          icon: Icon(Icons.edit, color: s.primaryColor, size: 20),
+                          onPressed: () => _renameBook(i),
+                        ),
+                        IconButton(
+                          tooltip: 'Sil',
+                          icon: const Icon(Icons.delete_outline,
+                              color: Colors.red, size: 20),
+                          onPressed: () async {
+                            final f = File(book['path'] ?? '');
+                            if (f.existsSync()) {
+                              try {
+                                await f.delete();
+                              } catch (_) {}
+                            }
+                            setState(() => _books.removeAt(i));
+                            await _saveBooks();
+                          },
+                        ),
+                      ],
+                    ),
+                  ),
+                );
+              },
+            ),
+    );
+  }
+}
+
+// ==================== KENDİN EKLE BÖLÜMÜ ====================
+class KendinEkleScreen extends StatefulWidget {
+  final AppSettings settings;
+  final VoidCallback onGoHome;
+
+  const KendinEkleScreen({
+    super.key,
+    required this.settings,
+    required this.onGoHome,
+  });
+
+  @override
+  State<KendinEkleScreen> createState() => _KendinEkleScreenState();
+}
+
+class _KendinEkleScreenState extends State<KendinEkleScreen> {
+  List<Map<String, dynamic>> _notes = [];
+
+  @override
+  void initState() {
+    super.initState();
+    _loadNotes();
+  }
+
+  Future<void> _loadNotes() async {
+    final prefs = await SharedPreferences.getInstance();
+    final raw = prefs.getString('kendin_ekle_notes');
+    if (raw != null) {
+      setState(() {
+        _notes = List<Map<String, dynamic>>.from(jsonDecode(raw));
+      });
+    }
+  }
+
+  Future<void> _saveNotes() async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString('kendin_ekle_notes', jsonEncode(_notes));
+  }
+
+  Future<String> _copyToLocal(String sourcePath, String ext) async {
+    final dir = await getApplicationDocumentsDirectory();
+    final dest =
+        '${dir.path}/risalet_${DateTime.now().millisecondsSinceEpoch}.$ext';
+    await File(sourcePath).copy(dest);
+    return dest;
+  }
+
+  Future<void> _openEditor({int? editIndex}) async {
+    final existing = editIndex != null ? _notes[editIndex] : null;
+    final titleCtrl = TextEditingController(text: existing?['title'] ?? '');
+    final textCtrl = TextEditingController(text: existing?['text'] ?? '');
+    String? imagePath = existing?['imagePath'];
+    String? pdfPath = existing?['pdfPath'];
+
+    await showDialog(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDialogState) => AlertDialog(
+          title: Text(editIndex == null ? 'Yeni İçerik Ekle' : 'İçeriği Düzenle'),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                TextField(
+                  controller: titleCtrl,
+                  decoration: const InputDecoration(labelText: 'Başlık'),
+                ),
+                TextField(
+                  controller: textCtrl,
+                  maxLines: 3,
+                  decoration: const InputDecoration(labelText: 'Duâ / Not Metni'),
+                ),
+                const SizedBox(height: 12),
+                Row(
+                  children: [
+                    Expanded(
+                      child: OutlinedButton.icon(
+                        onPressed: () async {
+                          final picked = await ImagePicker()
+                              .pickImage(source: ImageSource.gallery);
+                          if (picked != null) {
+                            final saved =
+                                await _copyToLocal(picked.path, 'jpg');
+                            setDialogState(() => imagePath = saved);
+                          }
+                        },
+                        icon: const Icon(Icons.image),
+                        label: Text(imagePath == null ? 'Resim' : 'Seçildi'),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: OutlinedButton.icon(
+                        onPressed: () async {
+                          final result = await FilePicker.platform.pickFiles(
+                            type: FileType.custom,
+                            allowedExtensions: ['pdf'],
+                          );
+                          if (result != null && result.files.isNotEmpty) {
+                            final pickedPdf = result.files.first;
+                            if (pickedPdf.path != null) {
+                              final saved =
+                                  await _copyToLocal(pickedPdf.path!, 'pdf');
+                              setDialogState(() => pdfPath = saved);
+                            }
+                          }
+                        },
+                        icon: const Icon(Icons.picture_as_pdf),
+                        label: Text(pdfPath == null ? 'PDF' : 'Seçildi'),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+                onPressed: () => Navigator.pop(ctx),
+                child: const Text('İptal')),
+            ElevatedButton(
+              onPressed: () async {
+                final item = {
+                  'title': titleCtrl.text.trim().isEmpty
+                      ? 'Özel Not'
+                      : titleCtrl.text.trim(),
+                  'text': textCtrl.text.trim(),
+                  'imagePath': imagePath,
+                  'pdfPath': pdfPath,
+                  'okundu': existing?['okundu'] ?? false,
+                  'adet': existing?['adet'] ?? 0,
+                };
+                setState(() {
+                  if (editIndex == null) {
+                    _notes.add(item);
+                  } else {
+                    _notes[editIndex] = item;
+                  }
+                });
+                await _saveNotes();
+                if (ctx.mounted) Navigator.pop(ctx);
+              },
+              child: const Text('Kaydet'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final s = widget.settings;
+    return Scaffold(
+      backgroundColor: Colors.transparent,
+      floatingActionButton: FloatingActionButton.extended(
+        backgroundColor: s.primaryColor,
+        foregroundColor: Colors.white,
+        onPressed: () => _openEditor(),
+        icon: const Icon(Icons.add),
+        label: const Text('Kendin Ekle'),
+      ),
+      body: _notes.isEmpty
+          ? Center(
+              child: Text(
+                  'Henüz içerik eklenmedi.\nResim, PDF veya not ekleyin.',
+                  textAlign: TextAlign.center,
+                  style: s.getLatinStyle(color: s.textSecondary)),
+            )
+          : ListView.builder(
+              padding: const EdgeInsets.all(16),
+              itemCount: _notes.length,
+              itemBuilder: (_, i) {
+                final note = _notes[i];
+                final isRead = (note['okundu'] ?? false) as bool;
+                final count = (note['adet'] ?? 0) as int;
+
+                return Card(
+                  color: s.cardColor,
+                  margin: const EdgeInsets.only(bottom: 12),
+                  child: Padding(
+                    padding: const EdgeInsets.all(14),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            Expanded(
+                              child: Text(note['title'] ?? '',
+                                  style: s.getLatinStyle(
+                                      size: 16, weight: FontWeight.w700)),
+                            ),
+                            IconButton(
+                              tooltip: 'Düzenle',
+                              icon: Icon(Icons.edit, color: s.primaryColor),
+                              onPressed: () => _openEditor(editIndex: i),
+                            ),
+                            IconButton(
+                              tooltip: 'Sil',
+                              icon: const Icon(Icons.delete_outline,
+                                  color: Colors.red),
+                              onPressed: () async {
+                                setState(() => _notes.removeAt(i));
+                                await _saveNotes();
+                              },
+                            ),
+                          ],
+                        ),
+                        if ((note['text'] ?? '').isNotEmpty)
+                          Text(note['text'], style: s.getLatinStyle()),
+                        if (note['imagePath'] != null &&
+                            File(note['imagePath']).existsSync())
+                          Padding(
+                            padding: const EdgeInsets.only(top: 10),
+                            child: ClipRRect(
+                              borderRadius: BorderRadius.circular(10),
+                              child: Image.file(
+                                File(note['imagePath']),
+                                height: 180,
+                                width: double.infinity,
+                                fit: BoxFit.cover,
+                              ),
+                            ),
+                          ),
+                        if (note['pdfPath'] != null &&
+                            File(note['pdfPath']).existsSync())
+                          Padding(
+                            padding: const EdgeInsets.only(top: 10),
+                            child: OutlinedButton.icon(
+                              onPressed: () {
+                                Navigator.push(
+                                  context,
+                                  MaterialPageRoute(
+                                    builder: (_) => PdfReaderPage(
+                                      title: note['title'] ?? 'PDF',
+                                      pdfPath: note['pdfPath'],
+                                      settings: s,
+                                      onGoHome: widget.onGoHome,
+                                    ),
+                                  ),
+                                );
+                              },
+                              icon: const Icon(Icons.picture_as_pdf,
+                                  color: Colors.red),
+                              label: const Text('PDF Dosyasını Aç ve Oku'),
+                            ),
+                          ),
+                        const SizedBox(height: 10),
+                        Row(
+                          children: [
+                            FilterChip(
+                              label: Text(isRead ? 'Okundu' : 'Okudum'),
+                              selected: isRead,
+                              selectedColor: s.secondaryColor,
+                              onSelected: (v) async {
+                                setState(() => _notes[i]['okundu'] = v);
+                                await _saveNotes();
+                              },
+                            ),
+                            const SizedBox(width: 8),
+                            ElevatedButton.icon(
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: s.primaryColor,
+                                foregroundColor: Colors.white,
+                              ),
+                              onPressed: () async {
+                                setState(() => _notes[i]['adet'] = count + 1);
+                                await _saveNotes();
+                              },
+                              icon: const Icon(Icons.add, size: 18),
+                              label: Text('Adet ($count)'),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                );
+              },
+            ),
+    );
+  }
+}
+
+// ==================== AYARLAR EKRANI ====================
+class AyarlarScreen extends StatelessWidget {
+  final AppSettings settings;
+  const AyarlarScreen({super.key, required this.settings});
+
+  static const List<Color> _paletteColors = [
+    Color(0xFFB83232),
+    Color(0xFF2B5B45),
+    Color(0xFF1E4E79),
+    Color(0xFF6B4226),
+    Color(0xFF4A3B69),
+    Color(0xFF1F1F1F),
+  ];
+
+  static const List<Color> _bgOptions = [
+    Color(0xFFF8F6F4),
+    Color(0xFFF1F5EE),
+    Color(0xFFF3EFE6),
+    Color(0xFFEEF2F6),
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    final s = settings;
+    return ListView(
+      padding: const EdgeInsets.all(16),
+      children: [
+        Text('Tema ve Renkler',
+            style: s.getLatinStyle(size: 16, weight: FontWeight.w700)),
+        const SizedBox(height: 8),
+        Wrap(
+          spacing: 8,
+          children: [
+            ChoiceChip(
+              label: const Text('Krem & Bordo'),
+              selected: s.themePreset == 'krem_bordo',
+              onSelected: (_) {
+                s.themePreset = 'krem_bordo';
+                s.save();
+              },
+            ),
+            ChoiceChip(
+              label: const Text('Kağıt-Yeşil'),
+              selected: s.themePreset == 'kagit_yesil',
+              onSelected: (_) {
+                s.themePreset = 'kagit_yesil';
+                s.save();
+              },
+            ),
+            ChoiceChip(
+              label: const Text('Özel Renk'),
+              selected: s.themePreset == 'ozel',
+              onSelected: (_) {
+                s.themePreset = 'ozel';
+                s.save();
+              },
+            ),
+          ],
+        ),
+        if (s.themePreset == 'ozel') ...[
+          const SizedBox(height: 10),
+          Text('Özel Vurgu Rengi Seç:', style: s.getLatinStyle(size: 13)),
+          const SizedBox(height: 6),
+          Wrap(
+            spacing: 10,
+            children: _paletteColors.map((c) {
+              return GestureDetector(
+                onTap: () {
+                  s.customPrimary = c;
+                  s.save();
+                },
+                child: CircleAvatar(
+                  radius: 16,
+                  backgroundColor: c,
+                  child: s.customPrimary == c
+                      ? const Icon(Icons.check, color: Colors.white, size: 16)
+                      : null,
+                ),
+              );
+            }).toList(),
+          ),
+          const SizedBox(height: 10),
+          Text('Özel Arka Plan Rengi Seç:', style: s.getLatinStyle(size: 13)),
+          const SizedBox(height: 6),
+          Wrap(
+            spacing: 10,
+            children: _bgOptions.map((c) {
+              return GestureDetector(
+                onTap: () {
+                  s.customBg = c;
+                  s.save();
+                },
+                child: Container(
+                  width: 32,
+                  height: 32,
+                  decoration: BoxDecoration(
+                    color: c,
+                    shape: BoxShape.circle,
+                    border: Border.all(
+                      color: s.customBg == c ? s.primaryColor : Colors.grey,
+                      width: s.customBg == c ? 2.5 : 1,
+                    ),
+                  ),
+                ),
+              );
+            }).toList(),
+          ),
+        ],
+        const SizedBox(height: 12),
+        ListTile(
+          tileColor: s.cardColor,
+          shape:
+              RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+          title: const Text('Temaya Kendi Resmini Yükle'),
+          subtitle: Text(s.bgImagePath == null ? 'Seçili resim yok' : 'Aktif'),
+          trailing: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (s.bgImagePath != null)
+                IconButton(
+                  icon: const Icon(Icons.delete_outline),
+                  onPressed: () {
+                    s.bgImagePath = null;
+                    s.save();
+                  },
+                ),
+              IconButton(
+                icon: const Icon(Icons.add_photo_alternate),
+                onPressed: () async {
+                  final picked = await ImagePicker()
+                      .pickImage(source: ImageSource.gallery);
+                  if (picked != null) {
+                    final dir = await getApplicationDocumentsDirectory();
+                    final dest = '${dir.path}/risalet_theme_bg.jpg';
+                    await File(picked.path).copy(dest);
+                    s.bgImagePath = dest;
+                    s.save();
+                  }
+                },
+              ),
+            ],
+          ),
+        ),
+        const Divider(height: 28),
+        Text('Yazı Tipi ve Boyut',
+            style: s.getLatinStyle(size: 16, weight: FontWeight.w700)),
+        const SizedBox(height: 8),
+        DropdownButtonFormField<String>(
+          initialValue: s.latinFont,
+          decoration: const InputDecoration(labelText: 'Türkçe / Meal Fontu'),
+          items: const [
+            DropdownMenuItem(value: 'Inter', child: Text('Inter')),
+            DropdownMenuItem(
+                value: 'Plus Jakarta Sans', child: Text('Plus Jakarta Sans')),
+          ],
+          onChanged: (v) {
+            if (v != null) {
+              s.latinFont = v;
+              s.save();
+            }
+          },
+        ),
+        DropdownButtonFormField<String>(
+          initialValue: s.arabicFont,
+          decoration:
+              const InputDecoration(labelText: 'Arapça / Harekeli Hat'),
+          items: const [
+            DropdownMenuItem(
+                value: 'Scheherazade New', child: Text('Scheherazade New')),
+            DropdownMenuItem(
+                value: 'Noto Naskh Arabic', child: Text('Noto Naskh Arabic')),
+            DropdownMenuItem(value: 'Lateef', child: Text('Lateef')),
+          ],
+          onChanged: (v) {
+            if (v != null) {
+              s.arabicFont = v;
+              s.save();
+            }
+          },
+        ),
+        Slider(
+          min: 12,
+          max: 22,
+          value: s.latinFontSize,
+          label: 'Latin: ${s.latinFontSize.round()}',
+          onChanged: (v) {
+            s.latinFontSize = v;
+            s.save();
+          },
+        ),
+        Slider(
+          min: 20,
+          max: 38,
+          value: s.arabicFontSize,
+          label: 'Arapça: ${s.arabicFontSize.round()}',
+          onChanged: (v) {
+            s.arabicFontSize = v;
+            s.save();
+          },
+        ),
+        const Divider(height: 28),
+        Text('Kalıcı Bildirim Çubuğu ve İzinler',
+            style: s.getLatinStyle(size: 16, weight: FontWeight.w700)),
+        SwitchListTile(
+          title: const Text('Kalıcı Bildirim Çubuğu (Sıradaki Vakit)'),
+          value: s.persistentNotification,
+          onChanged: (v) async {
+            s.persistentNotification = v;
+            await s.save();
+            if (!v) await NotificationHelper.cancelPersistent();
+          },
+        ),
+        ElevatedButton.icon(
+          onPressed: () async {
+            await Permission.notification.request();
+            await Permission.locationWhenInUse.request();
+            await Permission.ignoreBatteryOptimizations.request();
+            if (context.mounted) {
+              ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(
+                    content: Text('İzin istekleri cihazınıza gönderildi.')),
+              );
+            }
+          },
+          icon: const Icon(Icons.verified_user),
+          label: const Text('Bildirim, Konum ve Pil İzinlerini Al'),
+        ),
+      ],
+    );
+  }
+}
