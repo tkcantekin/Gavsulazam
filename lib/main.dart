@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:ui' show ImageFilter;
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:http/http.dart' as http;
@@ -1059,7 +1060,7 @@ class _HomeScreenState extends State<HomeScreen> {
         ),
         const SizedBox(height: 14),
 
-        // KUR'AN-I KERİM KARTI (OKU • DİNLE)
+        // KUR'AN-I KERİM KARTI (TEMAYA UYUMLU + FLU ARAPÇA ARKA PLAN)
         InkWell(
           onTap: () async {
             await Navigator.push(
@@ -1070,81 +1071,99 @@ class _HomeScreenState extends State<HomeScreen> {
           },
           borderRadius: BorderRadius.circular(16),
           child: Container(
-            padding: const EdgeInsets.all(16),
+            clipBehavior: Clip.antiAlias,
             decoration: BoxDecoration(
-              color: const Color(0xFFF3ECE0),
+              color: s.cardColor,
               borderRadius: BorderRadius.circular(16),
               border: Border.all(
-                color: const Color(0xFFD6B872),
+                color: s.secondaryColor.withValues(alpha: 0.7),
                 width: 1.2,
               ),
               boxShadow: const [
                 BoxShadow(
-                  color: Color(0x0D000000),
+                  color: Color(0x0A000000),
                   blurRadius: 8,
                   offset: Offset(0, 2),
                 ),
               ],
             ),
-            child: Row(
+            child: Stack(
               children: [
-                Container(
-                  padding: const EdgeInsets.all(12),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFF1F4E37),
-                    borderRadius: BorderRadius.circular(14),
-                  ),
-                  child: const Icon(
-                    Icons.menu_book_rounded,
-                    color: Color(0xFFF4E4B0),
-                    size: 26,
-                  ),
-                ),
-                const SizedBox(width: 14),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'Kur\'an-ı Kerim',
-                        style: GoogleFonts.lora(
-                          fontSize: 18,
-                          fontWeight: FontWeight.w700,
-                          color: const Color(0xFF1F1C18),
+                Positioned.fill(
+                  child: IgnorePointer(
+                    child: ImageFiltered(
+                      imageFilter: ImageFilter.blur(sigmaX: 0.9, sigmaY: 0.9),
+                      child: Opacity(
+                        opacity: 0.09,
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 10, vertical: 4),
+                          child: Text(
+                            'بِسْمِ اللّٰهِ الرَّحْمٰنِ الرَّحِيمِ ۝ الْحَمْدُ لِلّٰهِ رَبِّ الْعَالَمِينَ ۝ الٓمٓ ذٰلِكَ الْكِتَابُ لَا رَيْبَ فِيهِ هُدًى لِلْمُتَّقِينَ ۝ قُلْ هُوَ اللّٰهُ أَحَدٌ ۝ اللّٰهُ الصَّمَدُ ۝ إِنَّا أَنْزَلْنَاهُ فِي لَيْلَةِ الْقَدْرِ',
+                            textDirection: TextDirection.rtl,
+                            textAlign: TextAlign.center,
+                            maxLines: 4,
+                            overflow: TextOverflow.clip,
+                            style: GoogleFonts.amiriQuran(
+                              fontSize: 21,
+                              height: 1.55,
+                              color: s.primaryColor,
+                            ),
+                          ),
                         ),
                       ),
-                      const SizedBox(height: 2),
-                      Text(
-                        'Oku • Dinle • Fihrist • Sayfa $_kuranLastPage',
-                        style: GoogleFonts.inter(
-                          fontSize: 12.5,
-                          color: const Color(0xFF6B6257),
-                        ),
-                      ),
-                    ],
+                    ),
                   ),
                 ),
-                Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFF1F4E37),
-                    borderRadius: BorderRadius.circular(22),
-                  ),
+                Padding(
+                  padding: const EdgeInsets.symmetric(
+                      horizontal: 18, vertical: 16),
                   child: Row(
-                    mainAxisSize: MainAxisSize.min,
                     children: [
-                      Text(
-                        'Oku',
-                        style: GoogleFonts.inter(
-                          fontSize: 13,
-                          fontWeight: FontWeight.w700,
-                          color: Colors.white,
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'Kur\'an-ı Kerim',
+                              style: s.getLatinStyle(
+                                size: 19,
+                                weight: FontWeight.w800,
+                                color: s.primaryColor,
+                              ),
+                            ),
+                            const SizedBox(height: 3),
+                            Text(
+                              'Oku • Dinle',
+                              style: s.getLatinStyle(
+                                size: 13.5,
+                                weight: FontWeight.w600,
+                                color: s.textPrimary,
+                              ),
+                            ),
+                            const SizedBox(height: 3),
+                            Text(
+                              'Kaldığın Sayfa: $_kuranLastPage / 604',
+                              style: s.getLatinStyle(
+                                size: 12,
+                                color: s.textSecondary,
+                              ),
+                            ),
+                          ],
                         ),
                       ),
-                      const SizedBox(width: 4),
-                      const Icon(Icons.headphones,
-                          color: Color(0xFFF4E4B0), size: 15),
+                      Container(
+                        padding: const EdgeInsets.all(10),
+                        decoration: BoxDecoration(
+                          color: s.primaryColor.withValues(alpha: 0.1),
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: Icon(
+                          Icons.arrow_forward_ios_rounded,
+                          color: s.primaryColor,
+                          size: 18,
+                        ),
+                      ),
                     ],
                   ),
                 ),
