@@ -1,7 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
-import 'dart:ui' show ImageFilter;
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:http/http.dart' as http;
@@ -1060,7 +1059,7 @@ class _HomeScreenState extends State<HomeScreen> {
         ),
         const SizedBox(height: 14),
 
-        // KUR'AN-I KERİM KARTI (TEMAYA UYUMLU + FLU ARAPÇA ARKA PLAN)
+        // KUR'AN-I KERİM KARTI (DÜZ & TEMAYA UYUMLU)
         InkWell(
           onTap: () async {
             await Navigator.push(
@@ -1071,7 +1070,7 @@ class _HomeScreenState extends State<HomeScreen> {
           },
           borderRadius: BorderRadius.circular(16),
           child: Container(
-            clipBehavior: Clip.antiAlias,
+            padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
             decoration: BoxDecoration(
               color: s.cardColor,
               borderRadius: BorderRadius.circular(16),
@@ -1087,84 +1086,50 @@ class _HomeScreenState extends State<HomeScreen> {
                 ),
               ],
             ),
-            child: Stack(
+            child: Row(
               children: [
-                Positioned.fill(
-                  child: IgnorePointer(
-                    child: ImageFiltered(
-                      imageFilter: ImageFilter.blur(sigmaX: 0.9, sigmaY: 0.9),
-                      child: Opacity(
-                        opacity: 0.09,
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 10, vertical: 4),
-                          child: Text(
-                            'بِسْمِ اللّٰهِ الرَّحْمٰنِ الرَّحِيمِ ۝ الْحَمْدُ لِلّٰهِ رَبِّ الْعَالَمِينَ ۝ الٓمٓ ذٰلِكَ الْكِتَابُ لَا رَيْبَ فِيهِ هُدًى لِلْمُتَّقِينَ ۝ قُلْ هُوَ اللّٰهُ أَحَدٌ ۝ اللّٰهُ الصَّمَدُ ۝ إِنَّا أَنْزَلْنَاهُ فِي لَيْلَةِ الْقَدْرِ',
-                            textDirection: TextDirection.rtl,
-                            textAlign: TextAlign.center,
-                            maxLines: 4,
-                            overflow: TextOverflow.clip,
-                            style: GoogleFonts.amiriQuran(
-                              fontSize: 21,
-                              height: 1.55,
-                              color: s.primaryColor,
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-                Padding(
-                  padding: const EdgeInsets.symmetric(
-                      horizontal: 18, vertical: 16),
-                  child: Row(
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              'Kur\'an-ı Kerim',
-                              style: s.getLatinStyle(
-                                size: 19,
-                                weight: FontWeight.w800,
-                                color: s.primaryColor,
-                              ),
-                            ),
-                            const SizedBox(height: 3),
-                            Text(
-                              'Oku • Dinle',
-                              style: s.getLatinStyle(
-                                size: 13.5,
-                                weight: FontWeight.w600,
-                                color: s.textPrimary,
-                              ),
-                            ),
-                            const SizedBox(height: 3),
-                            Text(
-                              'Kaldığın Sayfa: $_kuranLastPage / 604',
-                              style: s.getLatinStyle(
-                                size: 12,
-                                color: s.textSecondary,
-                              ),
-                            ),
-                          ],
+                      Text(
+                        'Kur\'an-ı Kerim',
+                        style: s.getLatinStyle(
+                          size: 19,
+                          weight: FontWeight.w800,
+                          color: s.primaryColor,
                         ),
                       ),
-                      Container(
-                        padding: const EdgeInsets.all(10),
-                        decoration: BoxDecoration(
-                          color: s.primaryColor.withValues(alpha: 0.1),
-                          borderRadius: BorderRadius.circular(12),
+                      const SizedBox(height: 3),
+                      Text(
+                        'Oku • Dinle',
+                        style: s.getLatinStyle(
+                          size: 13.5,
+                          weight: FontWeight.w600,
+                          color: s.textPrimary,
                         ),
-                        child: Icon(
-                          Icons.arrow_forward_ios_rounded,
-                          color: s.primaryColor,
-                          size: 18,
+                      ),
+                      const SizedBox(height: 3),
+                      Text(
+                        'Kaldığın Sayfa: $_kuranLastPage / 604',
+                        style: s.getLatinStyle(
+                          size: 12,
+                          color: s.textSecondary,
                         ),
                       ),
                     ],
+                  ),
+                ),
+                Container(
+                  padding: const EdgeInsets.all(10),
+                  decoration: BoxDecoration(
+                    color: s.primaryColor.withValues(alpha: 0.1),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Icon(
+                    Icons.arrow_forward_ios_rounded,
+                    color: s.primaryColor,
+                    size: 18,
                   ),
                 ),
               ],
