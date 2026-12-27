@@ -1742,9 +1742,279 @@ class _DuaZikirSalavatScreenState extends State<DuaZikirSalavatScreen> {
     );
   }
 }
-
 // ==================== PDF & EPUB OKUYUCU SAYFALARI ====================
-class PdfReaderPage extends StatelessWidget {
+class _OkumaAyarlari {
+  bool toolbarSabit = false;
+  bool ekranAcik = true;
+  String metinDuzeni = 'both'; // 'both', 'arabic', 'turkish'
+  String sayfaZemini = 'tema'; // 'tema', 'fildisi', 'saman', 'kontrast'
+  bool tamYasli = true;
+  String arapcaYaziTipi = 'Scheherazade New';
+  double arapcaBoyut = 22.0;
+  String arapcaSatirAraligi = 'rahat'; // 'sik', 'rahat', 'genis'
+  bool harekeli = true;
+  String turkceYaziTipi = 'sade'; // 'kitap', 'sade', 'yumusak'
+  double turkceBoyut = 16.0;
+
+  Color get pageBg {
+    switch (sayfaZemini) {
+      case 'fildisi':
+        return const Color(0xFFFBF7EE);
+      case 'saman':
+        return const Color(0xFFEDE0C4);
+      case 'kontrast':
+        return const Color(0xFFFFFFFF);
+      default:
+        return const Color(0xFFF3ECE0);
+    }
+  }
+
+  Color get pageText => sayfaZemini == 'kontrast'
+      ? const Color(0xFF141414)
+      : const Color(0xFF2B251E);
+
+  Color get surfaceTint => sayfaZemini == 'kontrast'
+      ? const Color(0xFFF5F5F5)
+      : const Color(0xFFEAE1D0);
+
+  double get arabicHeight {
+    if (arapcaSatirAraligi == 'sik') return 1.55;
+    if (arapcaSatirAraligi == 'genis') return 2.25;
+    return 1.85;
+  }
+
+  TextStyle getTurkceStyle({FontWeight weight = FontWeight.w400, Color? color, double? size}) {
+    final s = size ?? turkceBoyut;
+    final c = color ?? pageText;
+    switch (turkceYaziTipi) {
+      case 'kitap':
+        return GoogleFonts.lora(fontSize: s, fontWeight: weight, height: 1.65, color: c);
+      case 'yumusak':
+        return GoogleFonts.nunito(fontSize: s, fontWeight: weight, height: 1.62, color: c);
+      default:
+        return GoogleFonts.inter(fontSize: s, fontWeight: weight, height: 1.62, color: c);
+    }
+  }
+
+  TextStyle getArapcaStyle({Color? color, double? size}) {
+    final s = size ?? arapcaBoyut;
+    final c = color ?? pageText;
+    switch (arapcaYaziTipi) {
+      case 'Noto Naskh Arabic':
+        return GoogleFonts.notoNaskhArabic(fontSize: s, height: arabicHeight, color: c);
+      case 'Lateef':
+        return GoogleFonts.lateef(fontSize: s + 2, height: arabicHeight, color: c);
+      default:
+        return GoogleFonts.scheherazadeNew(fontSize: s, height: arabicHeight, color: c);
+    }
+  }
+
+  Future<void> load() async {
+    final p = await SharedPreferences.getInstance();
+    toolbarSabit = p.getBool('okuma_toolbar_sabit') ?? false;
+    ekranAcik = p.getBool('okuma_ekran_acik') ?? true;
+    metinDuzeni = p.getString('okuma_metin_duzeni') ?? 'both';
+    sayfaZemini = p.getString('okuma_sayfa_zemini') ?? 'tema';
+    tamYasli = p.getBool('okuma_tam_yasli') ?? true;
+    arapcaYaziTipi = p.getString('okuma_arapca_font') ?? 'Scheherazade New';
+    arapcaBoyut = p.getDouble('okuma_arapca_boyut') ?? 22.0;
+    arapcaSatirAraligi = p.getString('okuma_arapca_aralik') ?? 'rahat';
+    harekeli = p.getBool('okuma_harekeli') ?? true;
+    turkceYaziTipi = p.getString('okuma_turkce_font') ?? 'sade';
+    turkceBoyut = p.getDouble('okuma_turkce_boyut') ?? 16.0;
+  }
+
+  Future<void> save() async {
+    final p = await SharedPreferences.getInstance();
+    await p.setBool('okuma_toolbar_sabit', toolbarSabit);
+    await p.setBool('okuma_ekran_acik', ekranAcik);
+    await p.setString('okuma_metin_duzeni', metinDuzeni);
+    await p.setString('okuma_sayfa_zemini', sayfaZemini);
+    await p.setBool('okuma_tam_yasli', tamYasli);
+    await p.setString('okuma_arapca_font', arapcaYaziTipi);
+    await p.setDouble('okuma_arapca_boyut', arapcaBoyut);
+    await p.setString('okuma_arapca_aralik', arapcaSatirAraligi);
+    await p.setBool('okuma_harekeli', harekeli);
+    await p.setString('okuma_turkce_font', turkceYaziTipi);
+    await p.setDouble('okuma_turkce_boyut', turkceBoyut);
+  }
+}
+
+class _ReaderBlock {
+  final String text;
+  final bool isHeading;
+  final bool isArabic;
+
+  const _ReaderBlock({
+    required this.text,
+    required this.isHeading,
+    required this.isArabic,
+  });
+}
+
+class _KitapBolum {
+  final int index;
+  final String title;
+  final List<_ReaderBlock> blocks;
+
+  const _KitapBolum({
+    required this.index,
+    required this.title,
+    required this.blocks,
+  });
+}
+
+String _stripHarekeler(String text) {
+  return text.replaceAll(RegExp(r'[\u064B-\u065F\u0670\u06D6-\u06ED]'), '');
+}
+
+String _decodeHtmlEntities(String input) {
+  var out = input
+      .replaceAll('&nbsp;', ' ')
+      .replaceAll('&amp;', '&')
+      .replaceAll('&lt;', '<')
+      .replaceAll('&gt;', '>')
+      .replaceAll('&quot;', '"')
+      .replaceAll('&#39;', "'")
+      .replaceAll('&rsquo;', '’')
+      .replaceAll('&lsquo;', '‘')
+      .replaceAll('&ldquo;', '“')
+      .replaceAll('&rdquo;', '”')
+      .replaceAll('&ndash;', '–')
+      .replaceAll('&mdash;', '—');
+  out = out.replaceAllMapped(RegExp(r'&#(\d+);'), (m) {
+    final code = int.tryParse(m.group(1) ?? '');
+    if (code != null && code > 0 && code <= 0x10FFFF) {
+      return String.fromCharCode(code);
+    }
+    return '';
+  });
+  out = out.replaceAllMapped(RegExp(r'&#x([0-9a-fA-F]+);'), (m) {
+    final code = int.tryParse(m.group(1) ?? '', radix: 16);
+    if (code != null && code > 0 && code <= 0x10FFFF) {
+      return String.fromCharCode(code);
+    }
+    return '';
+  });
+  return out;
+}
+
+bool _isPredominantlyArabic(String text) {
+  final arabicMatches = RegExp(r'[\u0600-\u06FF]').allMatches(text).length;
+  final latinMatches = RegExp(r'[a-zA-ZçğıöşüÇĞİÖŞÜ]').allMatches(text).length;
+  return arabicMatches > 0 && arabicMatches >= latinMatches;
+}
+
+List<_ReaderBlock> _parseEpubHtmlToBlocks(String html) {
+  if (html.trim().isEmpty) return [];
+  var cleaned = html
+      .replaceAll(RegExp(r'<style[^>]*>[\s\S]*?</style>', caseSensitive: false), '')
+      .replaceAll(RegExp(r'<script[^>]*>[\s\S]*?</script>', caseSensitive: false), '')
+      .replaceAll(RegExp(r'<head[^>]*>[\s\S]*?</head>', caseSensitive: false), '');
+
+  cleaned = cleaned.replaceAllMapped(
+    RegExp(r'<h[1-4][^>]*>([\s\S]*?)</h[1-4]>', caseSensitive: false),
+    (m) => '\n[[HEADING]]${m.group(1) ?? ''}[[/HEADING]]\n',
+  );
+  cleaned = cleaned
+      .replaceAll(RegExp(r'<br\s*/?>', caseSensitive: false), '\n')
+      .replaceAll(RegExp(r'</(p|div|li|blockquote|tr|section|article)>', caseSensitive: false), '\n\n')
+      .replaceAll(RegExp(r'<[^>]+>'), ' ');
+
+  cleaned = _decodeHtmlEntities(cleaned);
+
+  final blocks = <_ReaderBlock>[];
+  for (final rawLine in cleaned.split(RegExp(r'\n\s*\n|\n(?=\[\[HEADING\]\])'))) {
+    var s = rawLine.replaceAll(RegExp(r'[ \t\r\n]+'), ' ').trim();
+    if (s.isEmpty) continue;
+    bool isHeading = false;
+    if (s.contains('[[HEADING]]')) {
+      isHeading = true;
+      s = s.replaceAll('[[HEADING]]', '').replaceAll('[[/HEADING]]', '').trim();
+    }
+    if (s.isEmpty) continue;
+    blocks.add(_ReaderBlock(
+      text: s,
+      isHeading: isHeading,
+      isArabic: _isPredominantlyArabic(s),
+    ));
+  }
+  return blocks;
+}
+
+List<_KitapBolum> _extractEpubChapters(EpubBook book) {
+  final rawList = <Map<String, String>>[];
+
+  void collect(List<EpubChapter>? chapters) {
+    if (chapters == null) return;
+    for (final ch in chapters) {
+      final html = ch.HtmlContent ?? '';
+      final title = (ch.Title ?? '').replaceAll(RegExp(r'\s+'), ' ').trim();
+      if (html.trim().isNotEmpty) {
+        rawList.add({'title': title, 'html': html});
+      }
+      if (ch.SubChapters != null && ch.SubChapters!.isNotEmpty) {
+        collect(ch.SubChapters);
+      }
+    }
+  }
+
+  collect(book.Chapters);
+
+  if (rawList.isEmpty && book.Content?.Html != null) {
+    final entries = book.Content!.Html!.entries.toList()
+      ..sort((a, b) => a.key.compareTo(b.key));
+    for (final e in entries) {
+      final html = e.value.Content ?? '';
+      if (html.trim().isNotEmpty) {
+        rawList.add({'title': e.key, 'html': html});
+      }
+    }
+  }
+
+  final chapters = <_KitapBolum>[];
+  for (int i = 0; i < rawList.length; i++) {
+    final blocks = _parseEpubHtmlToBlocks(rawList[i]['html'] ?? '');
+    if (blocks.isEmpty) continue;
+    var title = rawList[i]['title'] ?? '';
+    if (title.isEmpty) title = 'Bölüm ${chapters.length + 1}';
+    chapters.add(_KitapBolum(
+      index: chapters.length,
+      title: title,
+      blocks: blocks,
+    ));
+  }
+  return chapters;
+}
+
+Future<void> _updateBookProgressInStorage(
+  String bookId, {
+  int? currentChapter,
+  int? totalChapters,
+  String? author,
+}) async {
+  final prefs = await SharedPreferences.getInstance();
+  final raw = prefs.getString('kutuphane_books');
+  if (raw == null) return;
+  final list = List<Map<String, dynamic>>.from(jsonDecode(raw));
+  bool changed = false;
+  for (int i = 0; i < list.length; i++) {
+    if (list[i]['id'] == bookId) {
+      if (currentChapter != null) list[i]['currentChapter'] = currentChapter;
+      if (totalChapters != null) list[i]['totalChapters'] = totalChapters;
+      if (author != null && author.isNotEmpty) list[i]['author'] = author;
+      list[i]['lastOpened'] = DateTime.now().millisecondsSinceEpoch;
+      changed = true;
+      break;
+    }
+  }
+  if (changed) {
+    await prefs.setString('kutuphane_books', jsonEncode(list));
+  }
+}
+
+class PdfReaderPage extends StatefulWidget {
+  final String? bookId;
   final String title;
   final String pdfPath;
   final AppSettings settings;
@@ -1752,6 +2022,7 @@ class PdfReaderPage extends StatelessWidget {
 
   const PdfReaderPage({
     super.key,
+    this.bookId,
     required this.title,
     required this.pdfPath,
     required this.settings,
@@ -1759,35 +2030,158 @@ class PdfReaderPage extends StatelessWidget {
   });
 
   @override
+  State<PdfReaderPage> createState() => _PdfReaderPageState();
+}
+
+class _PdfReaderPageState extends State<PdfReaderPage> {
+  final PdfViewerController _pdfCtrl = PdfViewerController();
+  final _OkumaAyarlari _okuma = _OkumaAyarlari();
+  int _currentPage = 1;
+  int _totalPages = 1;
+  List<int> _bookmarks = [];
+  bool _showBars = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _initPdf();
+  }
+
+  Future<void> _initPdf() async {
+    await _okuma.load();
+    if (widget.bookId != null) {
+      final prefs = await SharedPreferences.getInstance();
+      final savedPage = prefs.getInt('pdf_page_${widget.bookId}') ?? 1;
+      final bmRaw = prefs.getString('pdf_bm_${widget.bookId}');
+      if (bmRaw != null) {
+        _bookmarks = List<int>.from(jsonDecode(bmRaw));
+      }
+      if (mounted) {
+        setState(() => _currentPage = savedPage);
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (savedPage > 1) _pdfCtrl.jumpToPage(savedPage);
+        });
+      }
+    } else if (mounted) {
+      setState(() {});
+    }
+  }
+
+  Future<void> _savePage(int page) async {
+    if (widget.bookId == null) return;
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setInt('pdf_page_${widget.bookId}', page);
+    await _updateBookProgressInStorage(
+      widget.bookId!,
+      currentChapter: page,
+      totalChapters: _totalPages,
+    );
+  }
+
+  Future<void> _toggleBookmark() async {
+    if (widget.bookId == null) return;
+    setState(() {
+      if (_bookmarks.contains(_currentPage)) {
+        _bookmarks.remove(_currentPage);
+      } else {
+        _bookmarks.add(_currentPage);
+        _bookmarks.sort();
+      }
+    });
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString('pdf_bm_${widget.bookId}', jsonEncode(_bookmarks));
+  }
+
+  @override
+  void dispose() {
+    _pdfCtrl.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
-    final s = settings;
+    final isBookmarked = _bookmarks.contains(_currentPage);
     return Scaffold(
-      appBar: AppBar(
-        backgroundColor: s.cardColor,
-        leading: IconButton(
-          tooltip: 'Geri',
-          icon: Icon(Icons.arrow_back_ios_new, color: s.textPrimary, size: 20),
-          onPressed: () => Navigator.pop(context),
-        ),
-        title: Text(title,
-            style: s.getLatinStyle(size: 16, weight: FontWeight.w700)),
-        actions: [
-          IconButton(
-            tooltip: 'Ana Sayfa',
-            icon: Icon(Icons.home_rounded, color: s.primaryColor),
-            onPressed: () {
-              Navigator.pop(context);
-              onGoHome();
-            },
-          ),
-          IconButton(
-            tooltip: 'Kapat',
-            icon: Icon(Icons.close_rounded, color: s.textSecondary),
-            onPressed: () => Navigator.pop(context),
-          ),
-        ],
+      backgroundColor: _okuma.pageBg,
+      appBar: _showBars
+          ? AppBar(
+              backgroundColor: _okuma.pageBg,
+              elevation: 0,
+              surfaceTintColor: Colors.transparent,
+              leading: IconButton(
+                icon: Icon(Icons.arrow_back, color: _okuma.pageText),
+                onPressed: () => Navigator.pop(context),
+              ),
+              title: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    widget.title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: GoogleFonts.inter(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w700,
+                      color: _okuma.pageText,
+                    ),
+                  ),
+                  Text(
+                    'Sayfa $_currentPage / $_totalPages',
+                    style: GoogleFonts.inter(
+                      fontSize: 12,
+                      color: const Color(0xFF6B6257),
+                    ),
+                  ),
+                ],
+              ),
+              actions: [
+                if (widget.bookId != null)
+                  IconButton(
+                    tooltip: 'Yer işareti',
+                    icon: Icon(
+                      isBookmarked ? Icons.bookmark : Icons.bookmark_border,
+                      color: isBookmarked
+                          ? const Color(0xFF1F4E37)
+                          : _okuma.pageText,
+                    ),
+                    onPressed: _toggleBookmark,
+                  ),
+                IconButton(
+                  tooltip: 'Tam ekran',
+                  icon: Icon(Icons.fullscreen, color: _okuma.pageText),
+                  onPressed: () => setState(() => _showBars = false),
+                ),
+                IconButton(
+                  tooltip: 'Ana Sayfa',
+                  icon: const Icon(Icons.home_rounded, color: Color(0xFF1F4E37)),
+                  onPressed: () {
+                    Navigator.pop(context);
+                    widget.onGoHome();
+                  },
+                ),
+              ],
+            )
+          : null,
+      floatingActionButton: !_showBars
+          ? FloatingActionButton.small(
+              backgroundColor: const Color(0xFF1F4E37),
+              foregroundColor: Colors.white,
+              onPressed: () => setState(() => _showBars = true),
+              child: const Icon(Icons.fullscreen_exit),
+            )
+          : null,
+      body: SfPdfViewer.file(
+        File(widget.pdfPath),
+        controller: _pdfCtrl,
+        onDocumentLoaded: (details) {
+          setState(() => _totalPages = details.document.pages.count);
+          _savePage(_currentPage);
+        },
+        onPageChanged: (details) {
+          setState(() => _currentPage = details.newPageNumber);
+          _savePage(details.newPageNumber);
+        },
       ),
-      body: SfPdfViewer.file(File(pdfPath)),
     );
   }
 }
@@ -1813,104 +2207,1546 @@ class EpubReaderPage extends StatefulWidget {
 }
 
 class _EpubReaderPageState extends State<EpubReaderPage> {
-  EpubController? _epubController;
+  final _OkumaAyarlari _okuma = _OkumaAyarlari();
+  final ScrollController _scrollCtrl = ScrollController();
+
+  bool _loading = true;
+  String? _errorMsg;
+  List<_KitapBolum> _chapters = [];
+  int _currentChapter = 0;
+  bool _showBars = true;
+
+  // Yer işaretleri, vurgular ve notlar
+  List<Map<String, dynamic>> _bookmarks = [];
+  List<Map<String, dynamic>> _notes = [];
 
   @override
   void initState() {
     super.initState();
+    _scrollCtrl.addListener(_onScroll);
     _initReader();
   }
 
-  Future<void> _initReader() async {
-    final prefs = await SharedPreferences.getInstance();
-    final savedCfi = prefs.getString('epub_cfi_${widget.bookId}');
-    if (!mounted) return;
-    setState(() {
-      _epubController = EpubController(
-        document: EpubDocument.openFile(File(widget.epubPath)),
-        epubCfi: savedCfi,
-      );
-    });
+  void _onScroll() {
+    if (!_okuma.toolbarSabit && _showBars && _scrollCtrl.offset > 60) {
+      setState(() => _showBars = false);
+    }
   }
 
-  Future<void> _saveReadingPosition() async {
-    final ctrl = _epubController;
-    if (ctrl == null) return;
-    final cfi = ctrl.generateEpubCfi();
-    if (cfi != null) {
-      final prefs = await SharedPreferences.getInstance();
-      await prefs.setString('epub_cfi_${widget.bookId}', cfi);
+  Future<void> _initReader() async {
+    await _okuma.load();
+    final prefs = await SharedPreferences.getInstance();
+    final savedChapter = prefs.getInt('epub_ch_${widget.bookId}') ?? 0;
+    final bmRaw = prefs.getString('epub_bm_${widget.bookId}');
+    final notesRaw = prefs.getString('epub_notes_${widget.bookId}');
+
+    if (bmRaw != null) {
+      _bookmarks = List<Map<String, dynamic>>.from(jsonDecode(bmRaw));
     }
+    if (notesRaw != null) {
+      _notes = List<Map<String, dynamic>>.from(jsonDecode(notesRaw));
+    }
+
+    try {
+      final book = await EpubDocument.openFile(File(widget.epubPath));
+      final extracted = _extractEpubChapters(book);
+      if (!mounted) return;
+      final safeIndex = extracted.isEmpty
+          ? 0
+          : savedChapter.clamp(0, extracted.length - 1);
+
+      setState(() {
+        _chapters = extracted;
+        _currentChapter = safeIndex;
+        _loading = false;
+      });
+
+      await _updateBookProgressInStorage(
+        widget.bookId,
+        currentChapter: safeIndex + 1,
+        totalChapters: extracted.isEmpty ? 1 : extracted.length,
+        author: (book.Author ?? '').trim(),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _errorMsg = 'EPUB dosyası okunamadı: $e';
+        _loading = false;
+      });
+    }
+  }
+
+  Future<void> _goToChapter(int idx) async {
+    if (idx < 0 || idx >= _chapters.length) return;
+    setState(() {
+      _currentChapter = idx;
+      if (_okuma.toolbarSabit) _showBars = true;
+    });
+    if (_scrollCtrl.hasClients) {
+      _scrollCtrl.jumpTo(0);
+    }
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setInt('epub_ch_${widget.bookId}', idx);
+    await _updateBookProgressInStorage(
+      widget.bookId,
+      currentChapter: idx + 1,
+      totalChapters: _chapters.length,
+    );
+  }
+
+  bool get _isCurrentBookmarked =>
+      _bookmarks.any((b) => b['chapter'] == _currentChapter);
+
+  Future<void> _toggleBookmark() async {
+    if (_chapters.isEmpty) return;
+    final ch = _chapters[_currentChapter];
+    final excerpt = ch.blocks.isNotEmpty
+        ? ch.blocks.first.text
+        : ch.title;
+
+    setState(() {
+      final existingIdx =
+          _bookmarks.indexWhere((b) => b['chapter'] == _currentChapter);
+      if (existingIdx >= 0) {
+        _bookmarks.removeAt(existingIdx);
+      } else {
+        _bookmarks.add({
+          'chapter': _currentChapter,
+          'title': ch.title,
+          'excerpt': excerpt.length > 90
+              ? '${excerpt.substring(0, 90)}...'
+              : excerpt,
+          'time': DateTime.now().millisecondsSinceEpoch,
+        });
+      }
+    });
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString('epub_bm_${widget.bookId}', jsonEncode(_bookmarks));
+  }
+
+  Future<void> _saveNotes() async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString('epub_notes_${widget.bookId}', jsonEncode(_notes));
+  }
+
+  void _openParagraphAction(_ReaderBlock block, int blockIndex) {
+    final existingIdx = _notes.indexWhere(
+      (n) => n['chapter'] == _currentChapter && n['block'] == blockIndex,
+    );
+    final noteCtrl = TextEditingController(
+      text: existingIdx >= 0 ? (_notes[existingIdx]['note'] ?? '') : '',
+    );
+
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: const Color(0xFFF3ECE0),
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
+      ),
+      builder: (ctx) => Padding(
+        padding: EdgeInsets.fromLTRB(
+          20,
+          16,
+          20,
+          MediaQuery.of(ctx).viewInsets.bottom + 20,
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              'Metin İşaretle / Not Ekle',
+              style: GoogleFonts.inter(
+                fontSize: 17,
+                fontWeight: FontWeight.w700,
+                color: const Color(0xFF2B251E),
+              ),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              block.text.length > 140
+                  ? '${block.text.substring(0, 140)}...'
+                  : block.text,
+              style: GoogleFonts.inter(
+                fontSize: 13,
+                color: const Color(0xFF6B6257),
+              ),
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: noteCtrl,
+              maxLines: 3,
+              decoration: InputDecoration(
+                hintText: 'Notunuzu yazın (isteğe bağlı)...',
+                filled: true,
+                fillColor: const Color(0xFFFBF7EE),
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(12),
+                  borderSide: const BorderSide(color: Color(0xFFE2D8C5)),
+                ),
+              ),
+            ),
+            const SizedBox(height: 12),
+            Row(
+              children: [
+                if (existingIdx >= 0)
+                  TextButton.icon(
+                    onPressed: () async {
+                      setState(() => _notes.removeAt(existingIdx));
+                      await _saveNotes();
+                      if (ctx.mounted) Navigator.pop(ctx);
+                    },
+                    icon: const Icon(Icons.delete_outline, color: Colors.red),
+                    label: const Text('Kaldır', style: TextStyle(color: Colors.red)),
+                  ),
+                const Spacer(),
+                ElevatedButton.icon(
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: const Color(0xFF1F4E37),
+                    foregroundColor: Colors.white,
+                  ),
+                  onPressed: () async {
+                    final item = {
+                      'chapter': _currentChapter,
+                      'block': blockIndex,
+                      'chapterTitle': _chapters[_currentChapter].title,
+                      'excerpt': block.text.length > 100
+                          ? '${block.text.substring(0, 100)}...'
+                          : block.text,
+                      'note': noteCtrl.text.trim(),
+                      'time': DateTime.now().millisecondsSinceEpoch,
+                    };
+                    setState(() {
+                      if (existingIdx >= 0) {
+                        _notes[existingIdx] = item;
+                      } else {
+                        _notes.add(item);
+                      }
+                    });
+                    await _saveNotes();
+                    if (ctx.mounted) Navigator.pop(ctx);
+                  },
+                  icon: const Icon(Icons.bookmark_add_outlined, size: 18),
+                  label: const Text('Vurgula ve Kaydet'),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  void _openSearchSheet() {
+    String query = '';
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: const Color(0xFFF3ECE0),
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setModalState) {
+          final results = <Map<String, dynamic>>[];
+          if (query.trim().length >= 2) {
+            final q = query.trim().toLowerCase();
+            for (final ch in _chapters) {
+              for (final b in ch.blocks) {
+                if (b.text.toLowerCase().contains(q)) {
+                  results.add({
+                    'chapter': ch.index,
+                    'title': ch.title,
+                    'text': b.text,
+                  });
+                  if (results.length >= 40) break;
+                }
+              }
+              if (results.length >= 40) break;
+            }
+          }
+          return SizedBox(
+            height: MediaQuery.of(ctx).size.height * 0.78,
+            child: Padding(
+              padding: const EdgeInsets.all(18),
+              child: Column(
+                children: [
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Text('Kitap İçi Arama',
+                          style: GoogleFonts.inter(
+                              fontSize: 20, fontWeight: FontWeight.w700)),
+                      IconButton(
+                        icon: const Icon(Icons.close),
+                        onPressed: () => Navigator.pop(ctx),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  TextField(
+                    autofocus: true,
+                    decoration: InputDecoration(
+                      hintText: 'Kelime veya ibare ara...',
+                      prefixIcon: const Icon(Icons.search),
+                      filled: true,
+                      fillColor: const Color(0xFFFBF7EE),
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(14),
+                        borderSide: BorderSide.none,
+                      ),
+                    ),
+                    onChanged: (v) => setModalState(() => query = v),
+                  ),
+                  const SizedBox(height: 12),
+                  Expanded(
+                    child: query.trim().length < 2
+                        ? Center(
+                            child: Text(
+                              'Aramak için en az 2 harf yazın.',
+                              style: GoogleFonts.inter(color: const Color(0xFF6B6257)),
+                            ),
+                          )
+                        : results.isEmpty
+                            ? Center(
+                                child: Text('Sonuç bulunamadı.',
+                                    style: GoogleFonts.inter(
+                                        color: const Color(0xFF6B6257))),
+                              )
+                            : ListView.separated(
+                                itemCount: results.length,
+                                separatorBuilder: (_, __) => const Divider(),
+                                itemBuilder: (_, i) {
+                                  final r = results[i];
+                                  return ListTile(
+                                    title: Text(
+                                      'Bölüm ${r['chapter'] + 1} • ${r['title']}',
+                                      style: GoogleFonts.inter(
+                                        fontSize: 13,
+                                        fontWeight: FontWeight.w700,
+                                        color: const Color(0xFF1F4E37),
+                                      ),
+                                    ),
+                                    subtitle: Text(
+                                      r['text'],
+                                      maxLines: 3,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: GoogleFonts.inter(fontSize: 13.5),
+                                    ),
+                                    onTap: () {
+                                      Navigator.pop(ctx);
+                                      _goToChapter(r['chapter'] as int);
+                                    },
+                                  );
+                                },
+                              ),
+                  ),
+                ],
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+
+  void _openYerIsaretleriSheet({int initialTab = 0}) {
+    int tab = initialTab; // 0: İçindekiler, 1: İşaretler, 2: Notlarım
+    bool sortAsc = true;
+
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: const Color(0xFFF3ECE0),
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(26)),
+      ),
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setModalState) {
+          final sortedBookmarks = List<Map<String, dynamic>>.from(_bookmarks);
+          if (sortAsc) {
+            sortedBookmarks.sort((a, b) =>
+                (a['chapter'] as int).compareTo(b['chapter'] as int));
+          } else {
+            sortedBookmarks.sort((a, b) =>
+                (b['time'] as int? ?? 0).compareTo(a['time'] as int? ?? 0));
+          }
+
+          return SizedBox(
+            height: MediaQuery.of(ctx).size.height * 0.78,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const SizedBox(height: 10),
+                Center(
+                  child: Container(
+                    width: 40,
+                    height: 4,
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFC9BEAA),
+                      borderRadius: BorderRadius.circular(4),
+                    ),
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 14, 14, 4),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              tab == 0
+                                  ? 'İçindekiler'
+                                  : (tab == 1 ? 'Yer işaretleri' : 'Notlarım'),
+                              style: GoogleFonts.inter(
+                                fontSize: 22,
+                                fontWeight: FontWeight.w700,
+                                color: const Color(0xFF2B251E),
+                              ),
+                            ),
+                            Text(
+                              widget.title,
+                              style: GoogleFonts.inter(
+                                fontSize: 13.5,
+                                color: const Color(0xFF6B6257),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      IconButton(
+                        icon: const Icon(Icons.close, color: Color(0xFF2B251E)),
+                        onPressed: () => Navigator.pop(ctx),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Container(
+                  margin: const EdgeInsets.symmetric(horizontal: 20),
+                  padding: const EdgeInsets.all(4),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFE7DEC9),
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                  child: Row(
+                    children: [
+                      _modalTabBtn('İçindekiler', tab == 0,
+                          () => setModalState(() => tab = 0)),
+                      _modalTabBtn('İşaretler', tab == 1,
+                          () => setModalState(() => tab = 1)),
+                      _modalTabBtn('Notlarım', tab == 2,
+                          () => setModalState(() => tab = 2)),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 12),
+                Expanded(
+                  child: tab == 0
+                      ? ListView.builder(
+                          padding: const EdgeInsets.symmetric(horizontal: 16),
+                          itemCount: _chapters.length,
+                          itemBuilder: (_, i) {
+                            final ch = _chapters[i];
+                            final active = i == _currentChapter;
+                            return ListTile(
+                              shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(12)),
+                              tileColor: active
+                                  ? const Color(0xFF1F4E37).withValues(alpha: 0.1)
+                                  : null,
+                              leading: Text(
+                                '${i + 1}',
+                                style: GoogleFonts.inter(
+                                  fontWeight: FontWeight.w700,
+                                  color: active
+                                      ? const Color(0xFF1F4E37)
+                                      : const Color(0xFF6B6257),
+                                ),
+                              ),
+                              title: Text(
+                                ch.title,
+                                style: GoogleFonts.inter(
+                                  fontWeight:
+                                      active ? FontWeight.w700 : FontWeight.w500,
+                                  color: active
+                                      ? const Color(0xFF1F4E37)
+                                      : const Color(0xFF2B251E),
+                                ),
+                              ),
+                              onTap: () {
+                                Navigator.pop(ctx);
+                                _goToChapter(i);
+                              },
+                            );
+                          },
+                        )
+                      : tab == 1
+                          ? Padding(
+                              padding:
+                                  const EdgeInsets.symmetric(horizontal: 20),
+                              child: Column(
+                                children: [
+                                  Row(
+                                    mainAxisAlignment:
+                                        MainAxisAlignment.spaceBetween,
+                                    children: [
+                                      Text(
+                                        '${sortedBookmarks.length} yer işareti',
+                                        style: GoogleFonts.inter(
+                                            color: const Color(0xFF6B6257)),
+                                      ),
+                                      InkWell(
+                                        onTap: () => setModalState(
+                                            () => sortAsc = !sortAsc),
+                                        child: Row(
+                                          children: [
+                                            const Icon(Icons.swap_vert,
+                                                size: 18,
+                                                color: Color(0xFF1F4E37)),
+                                            const SizedBox(width: 4),
+                                            Text(
+                                              sortAsc
+                                                  ? 'Sayfa sırası'
+                                                  : 'En yeni',
+                                              style: GoogleFonts.inter(
+                                                fontWeight: FontWeight.w600,
+                                                color: const Color(0xFF1F4E37),
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                  const Divider(height: 20),
+                                  Expanded(
+                                    child: sortedBookmarks.isEmpty
+                                        ? Center(
+                                            child: Text(
+                                              'Henüz yer işareti eklenmedi.\nOkuma ekranında sağ üstteki bayrağa dokunun.',
+                                              textAlign: TextAlign.center,
+                                              style: GoogleFonts.inter(
+                                                  color:
+                                                      const Color(0xFF6B6257)),
+                                            ),
+                                          )
+                                        : ListView.builder(
+                                            itemCount: sortedBookmarks.length,
+                                            itemBuilder: (_, i) {
+                                              final bm = sortedBookmarks[i];
+                                              final chIdx =
+                                                  bm['chapter'] as int;
+                                              return ListTile(
+                                                contentPadding: EdgeInsets.zero,
+                                                leading: const Icon(
+                                                    Icons.bookmark,
+                                                    color: Color(0xFFE6B422)),
+                                                title: Text(
+                                                  'Bölüm ${chIdx + 1}',
+                                                  style: GoogleFonts.inter(
+                                                      fontWeight:
+                                                          FontWeight.w700),
+                                                ),
+                                                subtitle: Column(
+                                                  crossAxisAlignment:
+                                                      CrossAxisAlignment.start,
+                                                  children: [
+                                                    Text(bm['title'] ?? ''),
+                                                    Text(
+                                                      bm['excerpt'] ?? '',
+                                                      maxLines: 1,
+                                                      overflow:
+                                                          TextOverflow.ellipsis,
+                                                      style: GoogleFonts.inter(
+                                                          fontSize: 12,
+                                                          color: const Color(
+                                                              0xFF6B6257)),
+                                                    ),
+                                                  ],
+                                                ),
+                                                trailing: IconButton(
+                                                  icon: const Icon(
+                                                      Icons.delete_outline,
+                                                      size: 20),
+                                                  onPressed: () async {
+                                                    setState(() => _bookmarks
+                                                        .removeWhere((e) =>
+                                                            e['chapter'] ==
+                                                            chIdx));
+                                                    final prefs =
+                                                        await SharedPreferences
+                                                            .getInstance();
+                                                    await prefs.setString(
+                                                        'epub_bm_${widget.bookId}',
+                                                        jsonEncode(_bookmarks));
+                                                    setModalState(() {});
+                                                  },
+                                                ),
+                                                onTap: () {
+                                                  Navigator.pop(ctx);
+                                                  _goToChapter(chIdx);
+                                                },
+                                              );
+                                            },
+                                          ),
+                                  ),
+                                ],
+                              ),
+                            )
+                          : Padding(
+                              padding:
+                                  const EdgeInsets.symmetric(horizontal: 20),
+                              child: _notes.isEmpty
+                                  ? Center(
+                                      child: Text(
+                                        'Henüz not veya vurgu eklenmedi.\nHerhangi bir paragrafa basılı tutarak not ekleyebilirsiniz.',
+                                        textAlign: TextAlign.center,
+                                        style: GoogleFonts.inter(
+                                            color: const Color(0xFF6B6257)),
+                                      ),
+                                    )
+                                  : ListView.separated(
+                                      itemCount: _notes.length,
+                                      separatorBuilder: (_, __) =>
+                                          const Divider(),
+                                      itemBuilder: (_, i) {
+                                        final n = _notes[i];
+                                        return ListTile(
+                                          contentPadding: EdgeInsets.zero,
+                                          leading: const Icon(Icons.edit_note,
+                                              color: Color(0xFF1F4E37)),
+                                          title: Text(
+                                            (n['note'] ?? '').isNotEmpty
+                                                ? n['note']
+                                                : 'Vurgulanmış Metin',
+                                            style: GoogleFonts.inter(
+                                                fontWeight: FontWeight.w700),
+                                          ),
+                                          subtitle: Text(
+                                            'Bölüm ${(n['chapter'] as int) + 1} • ${n['excerpt'] ?? ''}',
+                                            maxLines: 2,
+                                            overflow: TextOverflow.ellipsis,
+                                          ),
+                                          trailing: IconButton(
+                                            icon: const Icon(
+                                                Icons.delete_outline,
+                                                size: 20),
+                                            onPressed: () async {
+                                              setState(() => _notes.removeAt(i));
+                                              await _saveNotes();
+                                              setModalState(() {});
+                                            },
+                                          ),
+                                          onTap: () {
+                                            Navigator.pop(ctx);
+                                            _goToChapter(n['chapter'] as int);
+                                          },
+                                        );
+                                      },
+                                    ),
+                            ),
+                ),
+              ],
+            ),
+          );
+        },
+      ),
+    );
+  }
+
+  Widget _modalTabBtn(String label, bool active, VoidCallback onTap) {
+    return Expanded(
+      child: GestureDetector(
+        onTap: onTap,
+        child: Container(
+          padding: const EdgeInsets.symmetric(vertical: 9),
+          decoration: BoxDecoration(
+            color: active ? const Color(0xFFFCF9F2) : Colors.transparent,
+            borderRadius: BorderRadius.circular(11),
+          ),
+          child: Text(
+            label,
+            textAlign: TextAlign.center,
+            style: GoogleFonts.inter(
+              fontSize: 13.5,
+              fontWeight: active ? FontWeight.w700 : FontWeight.w500,
+              color: const Color(0xFF2B251E),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  void _openOkumaGorunumuSheet() {
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: const Color(0xFFF3ECE0),
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+      ),
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setModalState) {
+          void update(VoidCallback fn) {
+            setState(fn);
+            setModalState(() {});
+            _okuma.save();
+          }
+
+          return SizedBox(
+            height: MediaQuery.of(ctx).size.height * 0.85,
+            child: Column(
+              children: [
+                const SizedBox(height: 10),
+                Container(
+                  width: 40,
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFC9BEAA),
+                    borderRadius: BorderRadius.circular(4),
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 14, 14, 8),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Text(
+                        'Okuma görünümü',
+                        style: GoogleFonts.inter(
+                          fontSize: 22,
+                          fontWeight: FontWeight.w800,
+                          color: const Color(0xFF2B251E),
+                        ),
+                      ),
+                      Container(
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFE7DEC9),
+                          shape: BoxShape.circle,
+                        ),
+                        child: IconButton(
+                          icon: const Icon(Icons.close,
+                              color: Color(0xFF2B251E), size: 20),
+                          onPressed: () => Navigator.pop(ctx),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                Expanded(
+                  child: ListView(
+                    padding: const EdgeInsets.fromLTRB(20, 4, 20, 28),
+                    children: [
+                      SwitchListTile(
+                        contentPadding: EdgeInsets.zero,
+                        title: Text(
+                          'Araç çubuğunu sabit tut',
+                          style: GoogleFonts.inter(
+                              fontSize: 16, fontWeight: FontWeight.w700),
+                        ),
+                        subtitle: Text(
+                          'Kapalıyken metne veya boş kenara dokunarak açabilirsiniz. Kaydırınca gizlenir.',
+                          style: GoogleFonts.inter(
+                              fontSize: 12.5, color: const Color(0xFF6B6257)),
+                        ),
+                        activeThumbColor: Colors.white,
+                        activeTrackColor: const Color(0xFF1F4E37),
+                        value: _okuma.toolbarSabit,
+                        onChanged: (v) => update(() {
+                          _okuma.toolbarSabit = v;
+                          if (v) _showBars = true;
+                        }),
+                      ),
+                      const Divider(color: Color(0xFFE2D8C5)),
+                      SwitchListTile(
+                        contentPadding: EdgeInsets.zero,
+                        title: Text(
+                          'Ekran açık kalsın',
+                          style: GoogleFonts.inter(
+                              fontSize: 16, fontWeight: FontWeight.w700),
+                        ),
+                        activeThumbColor: Colors.white,
+                        activeTrackColor: const Color(0xFF1F4E37),
+                        value: _okuma.ekranAcik,
+                        onChanged: (v) => update(() => _okuma.ekranAcik = v),
+                      ),
+                      const SizedBox(height: 16),
+                      _sectionHeader('METİN DÜZENİ'),
+                      const SizedBox(height: 8),
+                      _segmentedPill(
+                        options: const {
+                          'both': 'Karşılıklı',
+                          'arabic': 'Arapça',
+                          'turkish': 'Türkçe',
+                        },
+                        selected: _okuma.metinDuzeni,
+                        onSelect: (k) => update(() => _okuma.metinDuzeni = k),
+                      ),
+                      const SizedBox(height: 20),
+                      _sectionHeader('SAYFA ZEMİNİ'),
+                      const SizedBox(height: 10),
+                      GridView.count(
+                        crossAxisCount: 2,
+                        shrinkWrap: true,
+                        physics: const NeverScrollableScrollPhysics(),
+                        mainAxisSpacing: 10,
+                        crossAxisSpacing: 10,
+                        childAspectRatio: 1.55,
+                        children: [
+                          _paperCard('tema', 'Tema', 'Seçili temayla uyumlu',
+                              const Color(0xFFF3ECE0), () {
+                            update(() => _okuma.sayfaZemini = 'tema');
+                          }),
+                          _paperCard('fildisi', 'Fildişi', 'Sıcak ve sakin',
+                              const Color(0xFFFBF7EE), () {
+                            update(() => _okuma.sayfaZemini = 'fildisi');
+                          }),
+                          _paperCard('saman', 'Saman', 'Klasik kâğıt',
+                              const Color(0xFFEDE0C4), () {
+                            update(() => _okuma.sayfaZemini = 'saman');
+                          }),
+                          _paperCard('kontrast', 'Kontrast', 'Net ve yalın',
+                              const Color(0xFFFFFFFF), () {
+                            update(() => _okuma.sayfaZemini = 'kontrast');
+                          }),
+                        ],
+                      ),
+                      const SizedBox(height: 20),
+                      _sectionHeader('METİN HİZASI'),
+                      const SizedBox(height: 8),
+                      _segmentedPill(
+                        options: const {
+                          'true': 'Tam yaslı',
+                          'false': 'Doğal',
+                        },
+                        selected: _okuma.tamYasli ? 'true' : 'false',
+                        onSelect: (k) =>
+                            update(() => _okuma.tamYasli = (k == 'true')),
+                      ),
+                      const SizedBox(height: 20),
+                      _sectionHeader('ARAPÇA YAZI TİPİ'),
+                      const SizedBox(height: 8),
+                      _segmentedPill(
+                        options: const {
+                          'Scheherazade New': 'Hamdullah',
+                          'Noto Naskh Arabic': 'Nesih',
+                          'Lateef': 'Lâtif',
+                        },
+                        selected: _okuma.arapcaYaziTipi,
+                        onSelect: (k) =>
+                            update(() => _okuma.arapcaYaziTipi = k),
+                      ),
+                      const SizedBox(height: 16),
+                      _sectionHeader('ARAPÇA YAZI BOYUTU'),
+                      const SizedBox(height: 8),
+                      _sizeStepper(
+                        value: _okuma.arapcaBoyut.round(),
+                        subtitle: 'Arapça metin',
+                        onMinus: () => update(() => _okuma.arapcaBoyut =
+                            (_okuma.arapcaBoyut - 2).clamp(16, 38)),
+                        onPlus: () => update(() => _okuma.arapcaBoyut =
+                            (_okuma.arapcaBoyut + 2).clamp(16, 38)),
+                      ),
+                      const SizedBox(height: 16),
+                      _sectionHeader('ARAPÇA SATIR ARALIĞI'),
+                      const SizedBox(height: 8),
+                      _segmentedPill(
+                        options: const {
+                          'sik': 'Sık',
+                          'rahat': 'Rahat',
+                          'genis': 'Geniş',
+                        },
+                        selected: _okuma.arapcaSatirAraligi,
+                        onSelect: (k) =>
+                            update(() => _okuma.arapcaSatirAraligi = k),
+                      ),
+                      const SizedBox(height: 16),
+                      _sectionHeader('HAREKE GÖRÜNÜMÜ'),
+                      const SizedBox(height: 8),
+                      _segmentedPill(
+                        options: const {
+                          'true': 'Harekeli',
+                          'false': 'Harekesiz',
+                        },
+                        selected: _okuma.harekeli ? 'true' : 'false',
+                        onSelect: (k) =>
+                            update(() => _okuma.harekeli = (k == 'true')),
+                      ),
+                      const SizedBox(height: 20),
+                      _sectionHeader('TÜRKÇE YAZI TİPİ'),
+                      const SizedBox(height: 8),
+                      _fontStyleCard(
+                        keyName: 'kitap',
+                        title: 'Kitap',
+                        desc: 'Uzun okumalar için zarif serif görünüm',
+                        sampleStyle: GoogleFonts.lora(fontSize: 15),
+                        onTap: () =>
+                            update(() => _okuma.turkceYaziTipi = 'kitap'),
+                      ),
+                      const SizedBox(height: 8),
+                      _fontStyleCard(
+                        keyName: 'sade',
+                        title: 'Sade',
+                        desc: 'Temiz ve yüksek okunabilirlik',
+                        sampleStyle: GoogleFonts.inter(fontSize: 15),
+                        onTap: () =>
+                            update(() => _okuma.turkceYaziTipi = 'sade'),
+                      ),
+                      const SizedBox(height: 8),
+                      _fontStyleCard(
+                        keyName: 'yumusak',
+                        title: 'Yumuşak',
+                        desc: 'Yuvarlak ve çağdaş görünüm',
+                        sampleStyle: GoogleFonts.nunito(fontSize: 15),
+                        onTap: () =>
+                            update(() => _okuma.turkceYaziTipi = 'yumusak'),
+                      ),
+                      const SizedBox(height: 18),
+                      _sectionHeader('TÜRKÇE YAZI BOYUTU'),
+                      const SizedBox(height: 8),
+                      _sizeStepper(
+                        value: _okuma.turkceBoyut.round(),
+                        subtitle: 'Okuma boyutu',
+                        onMinus: () => update(() => _okuma.turkceBoyut =
+                            (_okuma.turkceBoyut - 1).clamp(12, 24)),
+                        onPlus: () => update(() => _okuma.turkceBoyut =
+                            (_okuma.turkceBoyut + 1).clamp(12, 24)),
+                      ),
+                      const SizedBox(height: 16),
+                      Container(
+                        padding: const EdgeInsets.all(16),
+                        decoration: BoxDecoration(
+                          color: _okuma.pageBg,
+                          borderRadius: BorderRadius.circular(16),
+                          border: Border.all(color: const Color(0xFFD9CFBC)),
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            Text(
+                              'Okuma görünümü değişiklikleri anında uygulanır.',
+                              textAlign: _okuma.tamYasli
+                                  ? TextAlign.justify
+                                  : TextAlign.start,
+                              style: _okuma.getTurkceStyle(),
+                            ),
+                            const SizedBox(height: 10),
+                            Text(
+                              _okuma.harekeli
+                                  ? 'اَلْقِرَاءَةُ حَيَاةُ الْقَلْبِ'
+                                  : _stripHarekeler(
+                                      'اَلْقِرَاءَةُ حَيَاةُ الْقَلْبِ'),
+                              textAlign: TextAlign.right,
+                              textDirection: TextDirection.rtl,
+                              style: _okuma.getArapcaStyle(),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          );
+        },
+      ),
+    );
+  }
+
+  Widget _sectionHeader(String title) {
+    return Text(
+      title,
+      style: GoogleFonts.inter(
+        fontSize: 12,
+        letterSpacing: 1.1,
+        fontWeight: FontWeight.w700,
+        color: const Color(0xFF6B6257),
+      ),
+    );
+  }
+
+  Widget _segmentedPill({
+    required Map<String, String> options,
+    required String selected,
+    required Function(String) onSelect,
+  }) {
+    return Container(
+      padding: const EdgeInsets.all(4),
+      decoration: BoxDecoration(
+        color: const Color(0xFFE7DEC9),
+        borderRadius: BorderRadius.circular(14),
+      ),
+      child: Row(
+        children: options.entries.map((e) {
+          final isSel = e.key == selected;
+          return Expanded(
+            child: GestureDetector(
+              onTap: () => onSelect(e.key),
+              child: Container(
+                padding: const EdgeInsets.symmetric(vertical: 10),
+                decoration: BoxDecoration(
+                  color: isSel ? const Color(0xFFFCF9F2) : Colors.transparent,
+                  borderRadius: BorderRadius.circular(11),
+                ),
+                child: Text(
+                  e.value,
+                  textAlign: TextAlign.center,
+                  style: GoogleFonts.inter(
+                    fontSize: 14,
+                    fontWeight: isSel ? FontWeight.w700 : FontWeight.w600,
+                    color: isSel
+                        ? const Color(0xFF1F4E37)
+                        : const Color(0xFF4F473E),
+                  ),
+                ),
+              ),
+            ),
+          );
+        }).toList(),
+      ),
+    );
+  }
+
+  Widget _paperCard(
+    String keyName,
+    String title,
+    String sub,
+    Color bg,
+    VoidCallback onTap,
+  ) {
+    final active = _okuma.sayfaZemini == keyName;
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.all(10),
+        decoration: BoxDecoration(
+          color: const Color(0xFFF3ECE0),
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(
+            color: active ? const Color(0xFF1F4E37) : const Color(0xFFDCD1BE),
+            width: active ? 1.8 : 1,
+          ),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Container(
+              height: 44,
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+              decoration: BoxDecoration(
+                color: bg,
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(color: const Color(0xFFD8CEBC)),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                children: [
+                  Container(height: 3, width: 85, color: const Color(0xFFC3B8A5)),
+                  Container(height: 3, width: 65, color: const Color(0xFFC3B8A5)),
+                ],
+              ),
+            ),
+            const Spacer(),
+            Text(
+              title,
+              style: GoogleFonts.inter(
+                fontSize: 14.5,
+                fontWeight: FontWeight.w700,
+                color: active
+                    ? const Color(0xFF1F4E37)
+                    : const Color(0xFF2B251E),
+              ),
+            ),
+            Text(
+              sub,
+              style: GoogleFonts.inter(
+                fontSize: 11.5,
+                color: const Color(0xFF6B6257),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _sizeStepper({
+    required int value,
+    required String subtitle,
+    required VoidCallback onMinus,
+    required VoidCallback onPlus,
+  }) {
+    return Row(
+      children: [
+        OutlinedButton(
+          style: OutlinedButton.styleFrom(
+            backgroundColor: const Color(0xFFFBF7EE),
+            side: const BorderSide(color: Color(0xFFDCD1BE)),
+            shape:
+                RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+          ),
+          onPressed: onMinus,
+          child: Text('A−',
+              style: GoogleFonts.inter(
+                  fontSize: 17,
+                  fontWeight: FontWeight.w700,
+                  color: const Color(0xFF4F473E))),
+        ),
+        Expanded(
+          child: Column(
+            children: [
+              Text(
+                '$value',
+                style: GoogleFonts.inter(
+                    fontSize: 22,
+                    fontWeight: FontWeight.w800,
+                    color: const Color(0xFF2B251E)),
+              ),
+              Text(
+                subtitle,
+                style: GoogleFonts.inter(
+                    fontSize: 12, color: const Color(0xFF6B6257)),
+              ),
+            ],
+          ),
+        ),
+        OutlinedButton(
+          style: OutlinedButton.styleFrom(
+            backgroundColor: const Color(0xFFFBF7EE),
+            side: const BorderSide(color: Color(0xFFDCD1BE)),
+            shape:
+                RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+          ),
+          onPressed: onPlus,
+          child: Text('A+',
+              style: GoogleFonts.inter(
+                  fontSize: 17,
+                  fontWeight: FontWeight.w800,
+                  color: const Color(0xFF1F4E37))),
+        ),
+      ],
+    );
+  }
+
+  Widget _fontStyleCard({
+    required String keyName,
+    required String title,
+    required String desc,
+    required TextStyle sampleStyle,
+    required VoidCallback onTap,
+  }) {
+    final active = _okuma.turkceYaziTipi == keyName;
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+          color: active ? const Color(0xFFE7EDE3) : const Color(0xFFF5EFE2),
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(
+            color: active ? const Color(0xFF1F4E37) : const Color(0xFFDCD1BE),
+            width: active ? 1.5 : 1,
+          ),
+        ),
+        child: Row(
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Text(
+                        title,
+                        style: GoogleFonts.inter(
+                          fontSize: 15.5,
+                          fontWeight: FontWeight.w700,
+                          color: active
+                              ? const Color(0xFF1F4E37)
+                              : const Color(0xFF2B251E),
+                        ),
+                      ),
+                      if (active) ...[
+                        const SizedBox(width: 6),
+                        const Icon(Icons.check_circle,
+                            size: 18, color: Color(0xFF1F4E37)),
+                      ],
+                    ],
+                  ),
+                  const SizedBox(height: 3),
+                  Text(
+                    desc,
+                    style: GoogleFonts.inter(
+                      fontSize: 12.5,
+                      color: const Color(0xFF6B6257),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 10),
+            Text(
+              'Okumak,\ndüşünmektir.',
+              textAlign: TextAlign.right,
+              style: sampleStyle.copyWith(color: const Color(0xFF2B251E)),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 
   @override
   void dispose() {
-    _saveReadingPosition();
-    _epubController?.dispose();
+    _scrollCtrl.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    final s = widget.settings;
-    final ctrl = _epubController;
+    final chapter = _chapters.isNotEmpty ? _chapters[_currentChapter] : null;
+    final visibleBlocks = (chapter?.blocks ?? []).where((b) {
+      if (_okuma.metinDuzeni == 'arabic') return b.isArabic || b.isHeading;
+      if (_okuma.metinDuzeni == 'turkish') return !b.isArabic || b.isHeading;
+      return true;
+    }).toList();
 
     return Scaffold(
-      appBar: AppBar(
-        backgroundColor: s.cardColor,
-        leading: IconButton(
-          tooltip: 'Geri',
-          icon: Icon(Icons.arrow_back_ios_new, color: s.textPrimary, size: 20),
-          onPressed: () {
-            _saveReadingPosition();
-            Navigator.pop(context);
-          },
+      backgroundColor: _okuma.pageBg,
+      body: SafeArea(
+        child: Stack(
+          children: [
+            if (_loading)
+              const Center(
+                child: CircularProgressIndicator(color: Color(0xFF1F4E37)),
+              )
+            else if (_errorMsg != null)
+              Center(
+                child: Padding(
+                  padding: const EdgeInsets.all(24),
+                  child: Text(
+                    _errorMsg!,
+                    textAlign: TextAlign.center,
+                    style: GoogleFonts.inter(color: Colors.red),
+                  ),
+                ),
+              )
+            else if (_chapters.isEmpty)
+              Center(
+                child: Text(
+                  'Bu EPUB dosyasında okunabilir metin bölümü bulunamadı.',
+                  style: GoogleFonts.inter(color: const Color(0xFF6B6257)),
+                ),
+              )
+            else
+              GestureDetector(
+                behavior: HitTestBehavior.translucent,
+                onTap: () {
+                  if (!_okuma.toolbarSabit) {
+                    setState(() => _showBars = !_showBars);
+                  }
+                },
+                child: ListView.builder(
+                  controller: _scrollCtrl,
+                  padding: EdgeInsets.fromLTRB(
+                    22,
+                    _showBars ? 72 : 24,
+                    22,
+                    110,
+                  ),
+                  itemCount: visibleBlocks.length + 2,
+                  itemBuilder: (_, idx) {
+                    if (idx == 0) {
+                      return Column(
+                        children: [
+                          Text(
+                            'Bölüm ${_currentChapter + 1} / ${_chapters.length}',
+                            style: GoogleFonts.inter(
+                              fontSize: 13.5,
+                              color: const Color(0xFF6B6257),
+                            ),
+                          ),
+                          const SizedBox(height: 10),
+                          Text(
+                            chapter!.title,
+                            textAlign: TextAlign.center,
+                            style: GoogleFonts.inter(
+                              fontSize: 21,
+                              fontWeight: FontWeight.w800,
+                              color: _okuma.pageText,
+                            ),
+                          ),
+                          const SizedBox(height: 18),
+                        ],
+                      );
+                    }
+                    if (idx == visibleBlocks.length + 1) {
+                      return Column(
+                        children: [
+                          const SizedBox(height: 22),
+                          const Divider(color: Color(0xFFD8CEBC)),
+                          const SizedBox(height: 8),
+                          Text(
+                            'Bölüm ${_currentChapter + 1} sonu',
+                            style: GoogleFonts.inter(
+                              fontSize: 13,
+                              color: const Color(0xFF6B6257),
+                            ),
+                          ),
+                          const SizedBox(height: 18),
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              OutlinedButton.icon(
+                                onPressed: _currentChapter > 0
+                                    ? () => _goToChapter(_currentChapter - 1)
+                                    : null,
+                                icon: const Icon(Icons.chevron_left),
+                                label: const Text('Önceki Bölüm'),
+                              ),
+                              ElevatedButton.icon(
+                                style: ElevatedButton.styleFrom(
+                                  backgroundColor: const Color(0xFF1F4E37),
+                                  foregroundColor: Colors.white,
+                                ),
+                                onPressed:
+                                    _currentChapter < _chapters.length - 1
+                                        ? () =>
+                                            _goToChapter(_currentChapter + 1)
+                                        : null,
+                                icon: const Icon(Icons.chevron_right),
+                                label: const Text('Sonraki Bölüm'),
+                              ),
+                            ],
+                          ),
+                        ],
+                      );
+                    }
+
+                    final blockIndex = idx - 1;
+                    final b = visibleBlocks[blockIndex];
+                    final isHighlighted = _notes.any((n) =>
+                        n['chapter'] == _currentChapter &&
+                        n['block'] == blockIndex);
+                    final displayText = (b.isArabic && !_okuma.harekeli)
+                        ? _stripHarekeler(b.text)
+                        : b.text;
+
+                    return GestureDetector(
+                      onLongPress: () => _openParagraphAction(b, blockIndex),
+                      child: Container(
+                        margin: const EdgeInsets.only(bottom: 14),
+                        padding: isHighlighted
+                            ? const EdgeInsets.symmetric(
+                                horizontal: 8, vertical: 4)
+                            : EdgeInsets.zero,
+                        decoration: isHighlighted
+                            ? BoxDecoration(
+                                color: const Color(0xFFF6E39C),
+                                borderRadius: BorderRadius.circular(8),
+                              )
+                            : null,
+                        child: b.isArabic
+                            ? SelectableText(
+                                displayText,
+                                textAlign: TextAlign.right,
+                                textDirection: TextDirection.rtl,
+                                style: _okuma.getArapcaStyle(),
+                              )
+                            : SelectableText(
+                                displayText,
+                                textAlign: b.isHeading
+                                    ? TextAlign.center
+                                    : (_okuma.tamYasli
+                                        ? TextAlign.justify
+                                        : TextAlign.start),
+                                style: b.isHeading
+                                    ? _okuma.getTurkceStyle(
+                                        weight: FontWeight.w700,
+                                        size: _okuma.turkceBoyut + 2,
+                                      )
+                                    : _okuma.getTurkceStyle(),
+                              ),
+                      ),
+                    );
+                  },
+                ),
+              ),
+
+            // ÜST ARAÇ ÇUBUĞU
+            if (_showBars)
+              Positioned(
+                top: 0,
+                left: 0,
+                right: 0,
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+                  decoration: BoxDecoration(
+                    color: _okuma.pageBg.withValues(alpha: 0.96),
+                    border: const Border(
+                      bottom: BorderSide(color: Color(0xFFE2D8C5), width: 0.8),
+                    ),
+                  ),
+                  child: Row(
+                    children: [
+                      IconButton(
+                        icon: Icon(Icons.arrow_back, color: _okuma.pageText),
+                        onPressed: () => Navigator.pop(context),
+                      ),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              widget.title,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: GoogleFonts.inter(
+                                fontSize: 16,
+                                fontWeight: FontWeight.w700,
+                                color: _okuma.pageText,
+                              ),
+                            ),
+                            if (chapter != null)
+                              Text(
+                                chapter.title,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: GoogleFonts.inter(
+                                  fontSize: 12,
+                                  color: const Color(0xFF6B6257),
+                                ),
+                              ),
+                          ],
+                        ),
+                      ),
+                      IconButton(
+                        tooltip: 'Yer işareti',
+                        icon: Icon(
+                          _isCurrentBookmarked
+                              ? Icons.bookmark
+                              : Icons.bookmark_border,
+                          color: _isCurrentBookmarked
+                              ? const Color(0xFF1F4E37)
+                              : _okuma.pageText,
+                        ),
+                        onPressed: _toggleBookmark,
+                      ),
+                      IconButton(
+                        tooltip: 'Okuma görünümü',
+                        icon: Icon(Icons.settings_outlined,
+                            color: _okuma.pageText),
+                        onPressed: _openOkumaGorunumuSheet,
+                      ),
+                      IconButton(
+                        tooltip: 'Tam ekran',
+                        icon: Icon(Icons.fullscreen, color: _okuma.pageText),
+                        onPressed: () => setState(() => _showBars = false),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+
+            // ALT YÜZEN ÇUBUK
+            if (_showBars && !_loading && _chapters.isNotEmpty)
+              Positioned(
+                left: 16,
+                right: 16,
+                bottom: 12,
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFFBF7EE).withValues(alpha: 0.96),
+                    borderRadius: BorderRadius.circular(24),
+                    border: Border.all(color: const Color(0xFFDCD1BE)),
+                    boxShadow: const [
+                      BoxShadow(
+                        color: Color(0x1A000000),
+                        blurRadius: 14,
+                        offset: Offset(0, 4),
+                      ),
+                    ],
+                  ),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        'Bölüm ${_currentChapter + 1} / ${_chapters.length}',
+                        style: GoogleFonts.inter(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                          color: const Color(0xFF6B6257),
+                        ),
+                      ),
+                      const SizedBox(height: 6),
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceAround,
+                        children: [
+                          _bottomNavAction(
+                              Icons.search, 'Ara', _openSearchSheet),
+                          _bottomNavAction(Icons.list, 'İçindekiler',
+                              () => _openYerIsaretleriSheet(initialTab: 0)),
+                          _bottomNavAction(Icons.bookmarks_outlined, 'İşaretler',
+                              () => _openYerIsaretleriSheet(initialTab: 1)),
+                          _bottomNavAction(
+                            Icons.fast_forward,
+                            'Akış',
+                            () {
+                              if (_currentChapter < _chapters.length - 1) {
+                                _goToChapter(_currentChapter + 1);
+                              } else {
+                                _goToChapter(0);
+                              }
+                            },
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+          ],
         ),
-        title: Text(widget.title,
-            style: s.getLatinStyle(size: 16, weight: FontWeight.w700)),
-        actions: [
-          if (ctrl != null)
-            Builder(
-              builder: (ctx) => IconButton(
-                tooltip: 'İçindekiler',
-                icon: Icon(Icons.list_alt_rounded, color: s.textPrimary),
-                onPressed: () => Scaffold.of(ctx).openEndDrawer(),
-              ),
-            ),
-          IconButton(
-            tooltip: 'Ana Sayfa',
-            icon: Icon(Icons.home_rounded, color: s.primaryColor),
-            onPressed: () {
-              _saveReadingPosition();
-              Navigator.pop(context);
-              widget.onGoHome();
-            },
-          ),
-          IconButton(
-            tooltip: 'Kapat',
-            icon: Icon(Icons.close_rounded, color: s.textSecondary),
-            onPressed: () {
-              _saveReadingPosition();
-              Navigator.pop(context);
-            },
-          ),
-        ],
       ),
-      endDrawer: ctrl == null
-          ? null
-          : Drawer(
-              child: SafeArea(
-                child: EpubViewTableOfContents(controller: ctrl),
+    );
+  }
+
+  Widget _bottomNavAction(IconData icon, String label, VoidCallback onTap) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(12),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(icon, size: 21, color: const Color(0xFF2B251E)),
+            const SizedBox(height: 2),
+            Text(
+              label,
+              style: GoogleFonts.inter(
+                fontSize: 11.5,
+                fontWeight: FontWeight.w600,
+                color: const Color(0xFF2B251E),
               ),
             ),
-      body: ctrl == null
-          ? const Center(child: CircularProgressIndicator())
-          : EpubView(controller: ctrl),
+          ],
+        ),
+      ),
     );
   }
 }
-
-// ==================== KÜTÜPHANE BÖLÜMÜ (.EPUB & .PDF) ====================
+// ==================== KÜTÜPHANE BÖLÜMÜ (RAHLEDE & 3D KİTAPLIK) ====================
 class KutuphaneScreen extends StatefulWidget {
   final AppSettings settings;
   final VoidCallback onGoHome;
@@ -1926,7 +3762,13 @@ class KutuphaneScreen extends StatefulWidget {
 }
 
 class _KutuphaneScreenState extends State<KutuphaneScreen> {
+  final PageController _carouselCtrl = PageController(viewportFraction: 0.48);
   List<Map<String, dynamic>> _books = [];
+  int _activeIndex = 0;
+  int _selectedTab = 0; // 0: Bütün eserler, 1: Kitaplarım, 2: Kendi kitabın
+  bool _gridMode = true;
+  bool _showSearch = false;
+  String _searchQuery = '';
 
   @override
   void initState() {
@@ -1934,12 +3776,19 @@ class _KutuphaneScreenState extends State<KutuphaneScreen> {
     _loadBooks();
   }
 
+  @override
+  void dispose() {
+    _carouselCtrl.dispose();
+    super.dispose();
+  }
+
   Future<void> _loadBooks() async {
     final prefs = await SharedPreferences.getInstance();
     final raw = prefs.getString('kutuphane_books');
-    if (raw != null) {
+    if (raw != null && mounted) {
       setState(() {
         _books = List<Map<String, dynamic>>.from(jsonDecode(raw));
+        if (_activeIndex >= _books.length) _activeIndex = 0;
       });
     }
   }
@@ -1962,44 +3811,109 @@ class _KutuphaneScreenState extends State<KutuphaneScreen> {
     final lower = srcPath.toLowerCase();
     final ext = lower.endsWith('.epub') ? 'epub' : 'pdf';
     final fileName = picked.name;
-    final defaultTitle = fileName.replaceAll(
+    var bookTitle = fileName.replaceAll(
       RegExp(r'\.(pdf|epub)$', caseSensitive: false),
       '',
     );
+    var bookAuthor = ext == 'epub' ? 'E-Kitap (EPUB)' : 'PDF Eser';
+    int totalChapters = 1;
+    String? coverPath;
 
     final dir = await getApplicationDocumentsDirectory();
     final id = DateTime.now().millisecondsSinceEpoch.toString();
     final destPath = '${dir.path}/risalet_book_$id.$ext';
     await File(srcPath).copy(destPath);
 
+    if (ext == 'epub') {
+      try {
+        final book = await EpubDocument.openFile(File(destPath));
+        if ((book.Title ?? '').trim().isNotEmpty) {
+          bookTitle = book.Title!.trim();
+        }
+        if ((book.Author ?? '').trim().isNotEmpty) {
+          bookAuthor = book.Author!.trim();
+        }
+        final chs = _extractEpubChapters(book);
+        if (chs.isNotEmpty) totalChapters = chs.length;
+
+        final imgs = book.Content?.Images;
+        if (imgs != null && imgs.isNotEmpty) {
+          final coverEntry = imgs.entries.firstWhere(
+            (e) => e.key.toLowerCase().contains('cover'),
+            orElse: () => imgs.entries.first,
+          );
+          final bytes = coverEntry.value.Content;
+          if (bytes != null && bytes.isNotEmpty) {
+            final cPath = '${dir.path}/risalet_cover_$id.jpg';
+            await File(cPath).writeAsBytes(bytes);
+            coverPath = cPath;
+          }
+        }
+      } catch (_) {}
+    }
+
     setState(() {
       _books.insert(0, {
         'id': id,
-        'title': defaultTitle,
+        'title': bookTitle,
+        'author': bookAuthor,
         'path': destPath,
         'ext': ext,
+        'coverPath': coverPath,
+        'currentChapter': 1,
+        'totalChapters': totalChapters,
+        'lastOpened': DateTime.now().millisecondsSinceEpoch,
       });
+      _activeIndex = 0;
     });
     await _saveBooks();
+    if (_carouselCtrl.hasClients) {
+      _carouselCtrl.animateToPage(
+        0,
+        duration: const Duration(milliseconds: 300),
+        curve: Curves.easeOut,
+      );
+    }
   }
 
-  Future<void> _renameBook(int index) async {
-    final ctrl = TextEditingController(text: _books[index]['title'] ?? '');
+  Future<void> _editBookInfo(int index) async {
+    final titleCtrl =
+        TextEditingController(text: _books[index]['title'] ?? '');
+    final authorCtrl =
+        TextEditingController(text: _books[index]['author'] ?? '');
     await showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Kitap Adını Düzenle'),
-        content: TextField(
-          controller: ctrl,
-          decoration: const InputDecoration(labelText: 'Kitap Adı'),
+        backgroundColor: const Color(0xFFF3ECE0),
+        title: const Text('Kitap Bilgilerini Düzenle'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextField(
+              controller: titleCtrl,
+              decoration: const InputDecoration(labelText: 'Kitap Adı'),
+            ),
+            const SizedBox(height: 8),
+            TextField(
+              controller: authorCtrl,
+              decoration: const InputDecoration(labelText: 'Yazar / Alt Başlık'),
+            ),
+          ],
         ),
         actions: [
           TextButton(
               onPressed: () => Navigator.pop(ctx), child: const Text('İptal')),
           ElevatedButton(
+            style: ElevatedButton.styleFrom(
+              backgroundColor: const Color(0xFF1F4E37),
+              foregroundColor: Colors.white,
+            ),
             onPressed: () async {
-              if (ctrl.text.trim().isNotEmpty) {
-                setState(() => _books[index]['title'] = ctrl.text.trim());
+              if (titleCtrl.text.trim().isNotEmpty) {
+                setState(() {
+                  _books[index]['title'] = titleCtrl.text.trim();
+                  _books[index]['author'] = authorCtrl.text.trim();
+                });
                 await _saveBooks();
               }
               if (ctx.mounted) Navigator.pop(ctx);
@@ -2011,7 +3925,26 @@ class _KutuphaneScreenState extends State<KutuphaneScreen> {
     );
   }
 
-  void _openBook(Map<String, dynamic> book) {
+  Future<void> _deleteBook(int index) async {
+    final book = _books[index];
+    for (final key in ['path', 'coverPath']) {
+      final p = book[key] as String?;
+      if (p != null && File(p).existsSync()) {
+        try {
+          await File(p).delete();
+        } catch (_) {}
+      }
+    }
+    setState(() {
+      _books.removeAt(index);
+      if (_activeIndex >= _books.length && _books.isNotEmpty) {
+        _activeIndex = _books.length - 1;
+      }
+    });
+    await _saveBooks();
+  }
+
+  Future<void> _openBook(Map<String, dynamic> book) async {
     final path = book['path'] as String;
     if (!File(path).existsSync()) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -2021,7 +3954,7 @@ class _KutuphaneScreenState extends State<KutuphaneScreen> {
     }
 
     if (book['ext'] == 'epub') {
-      Navigator.push(
+      await Navigator.push(
         context,
         MaterialPageRoute(
           builder: (_) => EpubReaderPage(
@@ -2034,10 +3967,11 @@ class _KutuphaneScreenState extends State<KutuphaneScreen> {
         ),
       );
     } else {
-      Navigator.push(
+      await Navigator.push(
         context,
         MaterialPageRoute(
           builder: (_) => PdfReaderPage(
+            bookId: book['id'],
             title: book['title'] ?? 'PDF Kitap',
             pdfPath: path,
             settings: widget.settings,
@@ -2046,104 +3980,330 @@ class _KutuphaneScreenState extends State<KutuphaneScreen> {
         ),
       );
     }
+    await _loadBooks();
   }
 
-  @override
-  Widget build(BuildContext context) {
-    final s = widget.settings;
-    return Scaffold(
-      backgroundColor: Colors.transparent,
-      floatingActionButton: FloatingActionButton.extended(
-        backgroundColor: s.primaryColor,
-        foregroundColor: Colors.white,
-        onPressed: _addBook,
-        icon: const Icon(Icons.upload_file_rounded),
-        label: const Text('E-Kitap Yükle (.epub / .pdf)'),
+  void _openMoreMenu() {
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: const Color(0xFFF3ECE0),
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
       ),
-      body: _books.isEmpty
-          ? Center(
-              child: Padding(
-                padding: const EdgeInsets.all(24),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(Icons.local_library_rounded,
-                        size: 56, color: s.primaryColor.withValues(alpha: 0.6)),
-                    const SizedBox(height: 12),
-                    Text(
-                      'Kütüphaneniz henüz boş.\nSağ alttaki butondan .EPUB veya .PDF e-kitap yükleyip okuyabilirsiniz.',
-                      textAlign: TextAlign.center,
-                      style: s.getLatinStyle(color: s.textSecondary),
-                    ),
-                  ],
-                ),
+      builder: (ctx) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              leading: const Icon(Icons.upload_file, color: Color(0xFF1F4E37)),
+              title: const Text('Yeni Kitap Yükle (.epub / .pdf)'),
+              onTap: () {
+                Navigator.pop(ctx);
+                _addBook();
+              },
+            ),
+            ListTile(
+              leading: const Icon(Icons.sort_by_alpha, color: Color(0xFF1F4E37)),
+              title: const Text('İsme göre sırala (A-Z)'),
+              onTap: () {
+                Navigator.pop(ctx);
+                setState(() {
+                  _books.sort((a, b) => (a['title'] ?? '')
+                      .toString()
+                      .compareTo((b['title'] ?? '').toString()));
+                });
+                _saveBooks();
+              },
+            ),
+            ListTile(
+              leading: const Icon(Icons.history, color: Color(0xFF1F4E37)),
+              title: const Text('Son okunana göre sırala'),
+              onTap: () {
+                Navigator.pop(ctx);
+                setState(() {
+                  _books.sort((a, b) => (b['lastOpened'] as int? ?? 0)
+                      .compareTo(a['lastOpened'] as int? ?? 0));
+                });
+                _saveBooks();
+              },
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _build3DBookCover(Map<String, dynamic> book, int colorIdx,
+      {double width = 148, double height = 210, bool showBookmarkRibbon = false}) {
+    final palettes = [
+      (const Color(0xFF13294B), const Color(0xFFD4AF37), const Color(0xFFF4E4B0)),
+      (const Color(0xFFF7F3E8), const Color(0xFF1F4E37), const Color(0xFF2B251E)),
+      (const Color(0xFF1F4E37), const Color(0xFFD8B863), const Color(0xFFFBF7EE)),
+      (const Color(0xFF5D2126), const Color(0xFFD8B863), const Color(0xFFFBF7EE)),
+    ];
+    final palette = palettes[colorIdx % palettes.length];
+    final coverPath = book['coverPath'] as String?;
+    final hasCover = coverPath != null && File(coverPath).existsSync();
+    final isLight = colorIdx % palettes.length == 1;
+
+    return Stack(
+      clipBehavior: Clip.none,
+      children: [
+        Container(
+          width: width,
+          height: height,
+          decoration: BoxDecoration(
+            color: palette.$1,
+            borderRadius: const BorderRadius.only(
+              topLeft: Radius.circular(5),
+              bottomLeft: Radius.circular(5),
+              topRight: Radius.circular(14),
+              bottomRight: Radius.circular(14),
+            ),
+            border: isLight ? Border.all(color: const Color(0xFFDDD4C1)) : null,
+            boxShadow: const [
+              BoxShadow(
+                color: Color(0x28000000),
+                blurRadius: 16,
+                offset: Offset(4, 10),
               ),
-            )
-          : ListView.builder(
-              padding: const EdgeInsets.fromLTRB(16, 16, 16, 90),
-              itemCount: _books.length,
-              itemBuilder: (_, i) {
-                final book = _books[i];
-                final isEpub = book['ext'] == 'epub';
-                return Card(
-                  color: s.cardColor,
-                  margin: const EdgeInsets.only(bottom: 12),
-                  child: ListTile(
-                    onTap: () => _openBook(book),
-                    leading: CircleAvatar(
-                      backgroundColor: isEpub
-                          ? s.secondaryColor.withValues(alpha: 0.35)
-                          : s.primaryColor.withValues(alpha: 0.12),
-                      child: Text(
-                        isEpub ? 'EPUB' : 'PDF',
-                        style: s.getLatinStyle(
-                          size: 11,
-                          weight: FontWeight.w800,
-                          color: isEpub ? const Color(0xFF4B370B) : s.primaryColor,
-                        ),
-                      ),
-                    ),
-                    title: Text(
-                      book['title'] ?? 'Kitap',
-                      style: s.getLatinStyle(size: 15, weight: FontWeight.w700),
-                    ),
-                    subtitle: Text(
-                      isEpub ? 'E-Kitap (EPUB) • Okumak için dokunun' : 'PDF Kitap • Okumak için dokunun',
-                      style: s.getLatinStyle(size: 12, color: s.textSecondary),
-                    ),
-                    trailing: Row(
-                      mainAxisSize: MainAxisSize.min,
+            ],
+          ),
+          child: ClipRRect(
+            borderRadius: const BorderRadius.only(
+              topLeft: Radius.circular(5),
+              bottomLeft: Radius.circular(5),
+              topRight: Radius.circular(14),
+              bottomRight: Radius.circular(14),
+            ),
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                if (hasCover)
+                  Image.file(File(coverPath), fit: BoxFit.cover)
+                else
+                  Padding(
+                    padding: EdgeInsets.fromLTRB(18, height * 0.14, 14, 14),
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        IconButton(
-                          tooltip: 'Adını Düzenle',
-                          icon: Icon(Icons.edit, color: s.primaryColor, size: 20),
-                          onPressed: () => _renameBook(i),
+                        Icon(
+                          book['ext'] == 'epub'
+                              ? Icons.auto_stories_rounded
+                              : Icons.picture_as_pdf_rounded,
+                          color: palette.$2,
+                          size: width * 0.24,
                         ),
-                        IconButton(
-                          tooltip: 'Sil',
-                          icon: const Icon(Icons.delete_outline,
-                              color: Colors.red, size: 20),
-                          onPressed: () async {
-                            final f = File(book['path'] ?? '');
-                            if (f.existsSync()) {
-                              try {
-                                await f.delete();
-                              } catch (_) {}
-                            }
-                            setState(() => _books.removeAt(i));
-                            await _saveBooks();
-                          },
+                        Column(
+                          children: [
+                            Text(
+                              book['title'] ?? 'Kitap',
+                              textAlign: TextAlign.center,
+                              maxLines: 3,
+                              overflow: TextOverflow.ellipsis,
+                              style: GoogleFonts.lora(
+                                fontSize: width * 0.105,
+                                fontWeight: FontWeight.w700,
+                                color: isLight ? palette.$3 : palette.$2,
+                              ),
+                            ),
+                            if ((book['author'] ?? '').toString().isNotEmpty) ...[
+                              const SizedBox(height: 4),
+                              Text(
+                                book['author'],
+                                textAlign: TextAlign.center,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: GoogleFonts.inter(
+                                  fontSize: width * 0.068,
+                                  color: palette.$3.withValues(alpha: 0.78),
+                                ),
+                              ),
+                            ],
+                          ],
+                        ),
+                        Container(
+                          width: 20,
+                          height: 2,
+                          color: palette.$2.withValues(alpha: 0.6),
                         ),
                       ],
                     ),
                   ),
-                );
-              },
+                // Sol cilt sırtı (3D gölge)
+                Positioned(
+                  left: 0,
+                  top: 0,
+                  bottom: 0,
+                  width: 12,
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        colors: [
+                          Colors.black.withValues(alpha: 0.25),
+                          Colors.white.withValues(alpha: 0.12),
+                          Colors.black.withValues(alpha: 0.08),
+                          Colors.transparent,
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ],
             ),
+          ),
+        ),
+        if (showBookmarkRibbon)
+          Positioned(
+            top: -3,
+            right: 12,
+            child: Container(
+              width: 14,
+              height: 22,
+              decoration: const BoxDecoration(
+                color: Color(0xFF1F4E37),
+                borderRadius: BorderRadius.vertical(bottom: Radius.circular(3)),
+              ),
+            ),
+          ),
+      ],
     );
   }
-}
 
+  @override
+  Widget build(BuildContext context) {
+    final filtered = _books.where((b) {
+      if (_selectedTab == 1 && b['ext'] != 'epub') return false;
+      if (_selectedTab == 2 && b['ext'] != 'pdf') return false;
+      if (_searchQuery.trim().isNotEmpty) {
+        final q = _searchQuery.toLowerCase();
+        final t = (b['title'] ?? '').toString().toLowerCase();
+        final a = (b['author'] ?? '').toString().toLowerCase();
+        return t.contains(q) || a.contains(q);
+      }
+      return true;
+    }).toList();
+
+    final featured = _books.isNotEmpty
+        ? _books[_activeIndex.clamp(0, _books.length - 1)]
+        : null;
+
+    return Container(
+      color: const Color(0xFFF3ECE0),
+      child: CustomScrollView(
+        slivers: [
+          // Üst Kütüphane Başlığı
+          SliverToBoxAdapter(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(16, 12, 12, 6),
+              child: Column(
+                children: [
+                  Row(
+                    children: [
+                      IconButton(
+                        icon: const Icon(Icons.arrow_back_ios_new,
+                            size: 20, color: Color(0xFF2B251E)),
+                        onPressed: widget.onGoHome,
+                      ),
+                      Expanded(
+                        child: Text(
+                          'Kütüphane',
+                          style: GoogleFonts.lora(
+                            fontSize: 28,
+                            fontWeight: FontWeight.w600,
+                            color: const Color(0xFF2B251E),
+                          ),
+                        ),
+                      ),
+                      IconButton(
+                        icon: Icon(
+                          _showSearch ? Icons.close : Icons.search,
+                          size: 25,
+                          color: const Color(0xFF2B251E),
+                        ),
+                        onPressed: () => setState(() {
+                          _showSearch = !_showSearch;
+                          if (!_showSearch) _searchQuery = '';
+                        }),
+                      ),
+                      IconButton(
+                        icon: const Icon(Icons.more_horiz,
+                            size: 26, color: Color(0xFF2B251E)),
+                        onPressed: _openMoreMenu,
+                      ),
+                    ],
+                  ),
+                  if (_showSearch)
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(8, 6, 8, 8),
+                      child: TextField(
+                        autofocus: true,
+                        decoration: InputDecoration(
+                          hintText: 'Kitap veya yazar ara...',
+                          prefixIcon: const Icon(Icons.search),
+                          filled: true,
+                          fillColor: const Color(0xFFFBF7EE),
+                          border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(14),
+                            borderSide:
+                                const BorderSide(color: Color(0xFFE2D8C5)),
+                          ),
+                        ),
+                        onChanged: (v) => setState(() => _searchQuery = v),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ),
+
+          // Rahlede Karusel Bölümü
+          if (_books.isEmpty)
+            SliverToBoxAdapter(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(24, 32, 24, 24),
+                child: Container(
+                  padding: const EdgeInsets.all(24),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFF9F4EA),
+                    borderRadius: BorderRadius.circular(22),
+                    border: Border.all(color: const Color(0xFFE2D8C5)),
+                  ),
+                  child: Column(
+                    children: [
+                      const Icon(Icons.menu_book_rounded,
+                          size: 56, color: Color(0xFF1F4E37)),
+                      const SizedBox(height: 14),
+                      Text(
+                        'Kütüphaneniz Henüz Boş',
+                        style: GoogleFonts.lora(
+                          fontSize: 22,
+                          fontWeight: FontWeight.w700,
+                          color: const Color(0xFF2B251E),
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      Text(
+                        'Cihazınızdaki .EPUB veya .PDF kitapları yükleyip rahlede okuyun; kaldığınız bölüm, yer işaretleri ve notlarınız otomatik kaydedilsin.',
+                        textAlign: TextAlign.center,
+                        style: GoogleFonts.inter(
+                          fontSize: 13.5,
+                          color: const Color(0xFF6B6257),
+                        ),
+                      ),
+                      const SizedBox(height: 18),
+                      ElevatedButton.icon(
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: const Color(0xFF1F4E37),
+                          foregroundColor: Colors.white,
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 24, vertical: 13),
+                          shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(28)),
+                        ),
+                        onPressed: _addBook,
+                        icon: const Icon(Icons.add),
+                        label: const Text('E-Kitap Yükle (.epub / .pdf)'),
 // ==================== KENDİN EKLE BÖLÜMÜ ====================
 class KendinEkleScreen extends StatefulWidget {
   final AppSettings settings;
