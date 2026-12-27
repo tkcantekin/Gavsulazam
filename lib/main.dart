@@ -15,6 +15,7 @@ import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'icerikler.dart';
 import 'okuyucu.dart';
 import 'kutuphane.dart';
+import 'kuran.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -435,11 +436,13 @@ class _HomeScreenState extends State<HomeScreen> {
   String _nextPrayer = 'Öğle';
   String _remainingText = '--:--:--';
   int _lastNotifiedMinute = -1;
+  int _kuranLastPage = 1;
   Timer? _timer;
 
   @override
   void initState() {
     super.initState();
+    _loadKuranLastPage();
     _fetchPrayerTimes();
     _timer = Timer.periodic(const Duration(seconds: 1), (_) {
       _updateNextPrayer();
@@ -450,6 +453,12 @@ class _HomeScreenState extends State<HomeScreen> {
   void dispose() {
     _timer?.cancel();
     super.dispose();
+  }
+
+  Future<void> _loadKuranLastPage() async {
+    final p = await SharedPreferences.getInstance();
+    final page = p.getInt('kuran_last_page') ?? 1;
+    if (mounted) setState(() => _kuranLastPage = page);
   }
 
   Future<void> _fetchPrayerTimes() async {
@@ -1048,7 +1057,103 @@ class _HomeScreenState extends State<HomeScreen> {
             ],
           ),
         ),
+        const SizedBox(height: 14),
+
+        // KUR'AN-I KERİM KARTI (OKU • DİNLE)
+        InkWell(
+          onTap: () async {
+            await Navigator.push(
+              context,
+              MaterialPageRoute(builder: (_) => const KuranScreen()),
+            );
+            _loadKuranLastPage();
+          },
+          borderRadius: BorderRadius.circular(16),
+          child: Container(
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              color: const Color(0xFFF3ECE0),
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(
+                color: const Color(0xFFD6B872),
+                width: 1.2,
+              ),
+              boxShadow: const [
+                BoxShadow(
+                  color: Color(0x0D000000),
+                  blurRadius: 8,
+                  offset: Offset(0, 2),
+                ),
+              ],
+            ),
+            child: Row(
+              children: [
+                Container(
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF1F4E37),
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                  child: const Icon(
+                    Icons.menu_book_rounded,
+                    color: Color(0xFFF4E4B0),
+                    size: 26,
+                  ),
+                ),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Kur\'an-ı Kerim',
+                        style: GoogleFonts.lora(
+                          fontSize: 18,
+                          fontWeight: FontWeight.w700,
+                          color: const Color(0xFF1F1C18),
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        'Oku • Dinle • Fihrist • Sayfa $_kuranLastPage',
+                        style: GoogleFonts.inter(
+                          fontSize: 12.5,
+                          color: const Color(0xFF6B6257),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF1F4E37),
+                    borderRadius: BorderRadius.circular(22),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        'Oku',
+                        style: GoogleFonts.inter(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w700,
+                          color: Colors.white,
+                        ),
+                      ),
+                      const SizedBox(width: 4),
+                      const Icon(Icons.headphones,
+                          color: Color(0xFFF4E4B0), size: 15),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
         const SizedBox(height: 16),
+
         Text('Bölümler',
             style: s.getLatinStyle(size: 15, weight: FontWeight.w700)),
         const SizedBox(height: 10),
