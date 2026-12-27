@@ -21,6 +21,7 @@ dependencies:
   file_picker: ^10.2.4
   syncfusion_flutter_pdfviewer: '>=31.0.0 <37.0.0'
   epub_view: ^3.3.0
+  audioplayers: '>=6.0.0 <6.8.0'
 
 dependency_overrides:
   html: 0.15.6
