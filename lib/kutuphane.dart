@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:file_picker/file_picker.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:path_provider/path_provider.dart';
 import 'okuyucu.dart';
 
@@ -91,7 +92,8 @@ class _KutuphaneScreenState extends State<KutuphaneScreen> {
     } else {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Dosya okunamadı, lütfen tekrar deneyin.')),
+          const SnackBar(
+              content: Text('Dosya okunamadı, lütfen tekrar deneyin.')),
         );
       }
       return;
@@ -102,7 +104,8 @@ class _KutuphaneScreenState extends State<KutuphaneScreen> {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
-            content: Text('Lütfen sadece .EPUB veya .PDF uzantılı bir kitap seçin.'),
+            content:
+                Text('Lütfen sadece .EPUB veya .PDF uzantılı bir kitap seçin.'),
           ),
         );
       }
@@ -135,8 +138,9 @@ class _KutuphaneScreenState extends State<KutuphaneScreen> {
         if (parsed.chapters.isNotEmpty) {
           totalChapters = parsed.chapters.length;
         }
-        if (parsed.coverBytes != null && parsed.coverBytes!.isNotEmpty) {
-          final cPath = '${dir.path}/risalet_cover_$id.jpg';
+        // Çok küçük simgeleri kapak olarak almamak için > 15 KB kontrolü
+        if (parsed.coverBytes != null && parsed.coverBytes!.length > 15000) {
+          final cPath = '${dir.path}/risalet_cover_${id}_0.jpg';
           await File(cPath).writeAsBytes(parsed.coverBytes!);
           coverPath = cPath;
         }
@@ -167,51 +171,149 @@ class _KutuphaneScreenState extends State<KutuphaneScreen> {
     }
   }
 
+  Future<void> _pickCustomCover(int index) async {
+    final picked = await ImagePicker().pickImage(
+      source: ImageSource.gallery,
+      maxWidth: 1200,
+      imageQuality: 90,
+    );
+    if (picked == null) return;
+
+    final dir = await getApplicationDocumentsDirectory();
+    final bookId = _books[index]['id'] ?? DateTime.now().millisecondsSinceEpoch;
+    final oldCover = _books[index]['coverPath'] as String?;
+    if (oldCover != null && File(oldCover).existsSync()) {
+      try {
+        await File(oldCover).delete();
+      } catch (_) {}
+    }
+
+    final newCover =
+        '${dir.path}/risalet_cover_${bookId}_${DateTime.now().millisecondsSinceEpoch}.jpg';
+    await File(picked.path).copy(newCover);
+
+    if (!mounted) return;
+    setState(() {
+      _books[index]['coverPath'] = newCover;
+    });
+    await _saveBooks();
+  }
+
+  Future<void> _removeCustomCover(int index) async {
+    final oldCover = _books[index]['coverPath'] as String?;
+    if (oldCover != null && File(oldCover).existsSync()) {
+      try {
+        await File(oldCover).delete();
+      } catch (_) {}
+    }
+    if (!mounted) return;
+    setState(() {
+      _books[index]['coverPath'] = null;
+    });
+    await _saveBooks();
+  }
+
   Future<void> _editBookInfo(int index) async {
     final titleCtrl =
         TextEditingController(text: _books[index]['title'] ?? '');
     final authorCtrl =
         TextEditingController(text: _books[index]['author'] ?? '');
+
     await showDialog(
       context: context,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: const Color(0xFFF3ECE0),
-        title: const Text('Kitap Bilgilerini Düzenle'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            TextField(
-              controller: titleCtrl,
-              decoration: const InputDecoration(labelText: 'Kitap Adı'),
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDialogState) {
+          final currentCover = _books[index]['coverPath'] as String?;
+          final hasCover =
+              currentCover != null && File(currentCover).existsSync();
+          return AlertDialog(
+            backgroundColor: const Color(0xFFF3ECE0),
+            title: const Text('Kitap ve Kapak Düzenle'),
+            content: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  _build3DBookCover(
+                    _books[index],
+                    index,
+                    width: 100,
+                    height: 142,
+                  ),
+                  const SizedBox(height: 12),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: OutlinedButton.icon(
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: const Color(0xFF1F4E37),
+                            side: const BorderSide(color: Color(0xFF1F4E37)),
+                          ),
+                          onPressed: () async {
+                            await _pickCustomCover(index);
+                            if (ctx.mounted) setDialogState(() {});
+                          },
+                          icon: const Icon(Icons.photo_library_outlined,
+                              size: 18),
+                          label: const Text('Kapak Seç'),
+                        ),
+                      ),
+                      if (hasCover) ...[
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: OutlinedButton.icon(
+                            style: OutlinedButton.styleFrom(
+                              foregroundColor: const Color(0xFF8C2D2D),
+                              side: const BorderSide(color: Color(0xFF8C2D2D)),
+                            ),
+                            onPressed: () async {
+                              await _removeCustomCover(index);
+                              if (ctx.mounted) setDialogState(() {});
+                            },
+                            icon: const Icon(Icons.auto_fix_high, size: 18),
+                            label: const Text('Klasik Kapak'),
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: titleCtrl,
+                    decoration: const InputDecoration(labelText: 'Kitap Adı'),
+                  ),
+                  const SizedBox(height: 8),
+                  TextField(
+                    controller: authorCtrl,
+                    decoration:
+                        const InputDecoration(labelText: 'Yazar / Alt Başlık'),
+                  ),
+                ],
+              ),
             ),
-            const SizedBox(height: 8),
-            TextField(
-              controller: authorCtrl,
-              decoration: const InputDecoration(labelText: 'Yazar / Alt Başlık'),
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(
-              onPressed: () => Navigator.pop(ctx), child: const Text('İptal')),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(
-              backgroundColor: const Color(0xFF1F4E37),
-              foregroundColor: Colors.white,
-            ),
-            onPressed: () async {
-              if (titleCtrl.text.trim().isNotEmpty) {
-                setState(() {
-                  _books[index]['title'] = titleCtrl.text.trim();
-                  _books[index]['author'] = authorCtrl.text.trim();
-                });
-                await _saveBooks();
-              }
-              if (ctx.mounted) Navigator.pop(ctx);
-            },
-            child: const Text('Kaydet'),
-          ),
-        ],
+            actions: [
+              TextButton(
+                  onPressed: () => Navigator.pop(ctx),
+                  child: const Text('İptal')),
+              ElevatedButton(
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: const Color(0xFF1F4E37),
+                  foregroundColor: Colors.white,
+                ),
+                onPressed: () async {
+                  if (titleCtrl.text.trim().isNotEmpty) {
+                    setState(() {
+                      _books[index]['title'] = titleCtrl.text.trim();
+                      _books[index]['author'] = authorCtrl.text.trim();
+                    });
+                    await _saveBooks();
+                  }
+                  if (ctx.mounted) Navigator.pop(ctx);
+                },
+                child: const Text('Kaydet'),
+              ),
+            ],
+          );
+        },
       ),
     );
   }
@@ -400,8 +502,16 @@ class _KutuphaneScreenState extends State<KutuphaneScreen> {
                 if (hasCover)
                   Image.file(File(coverPath), fit: BoxFit.cover)
                 else
-                  Padding(
-                    padding: EdgeInsets.fromLTRB(18, height * 0.14, 14, 14),
+                  Container(
+                    margin: const EdgeInsets.fromLTRB(14, 10, 10, 10),
+                    padding: EdgeInsets.fromLTRB(10, height * 0.1, 10, 10),
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(8),
+                      border: Border.all(
+                        color: palette.$2.withValues(alpha: 0.45),
+                        width: 1,
+                      ),
+                    ),
                     child: Column(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
@@ -410,7 +520,7 @@ class _KutuphaneScreenState extends State<KutuphaneScreen> {
                               ? Icons.auto_stories_rounded
                               : Icons.picture_as_pdf_rounded,
                           color: palette.$2,
-                          size: width * 0.24,
+                          size: width * 0.22,
                         ),
                         Column(
                           children: [
@@ -420,7 +530,7 @@ class _KutuphaneScreenState extends State<KutuphaneScreen> {
                               maxLines: 3,
                               overflow: TextOverflow.ellipsis,
                               style: GoogleFonts.lora(
-                                fontSize: width * 0.105,
+                                fontSize: width * 0.098,
                                 fontWeight: FontWeight.w700,
                                 color: isLight ? palette.$3 : palette.$2,
                               ),
@@ -435,7 +545,7 @@ class _KutuphaneScreenState extends State<KutuphaneScreen> {
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: GoogleFonts.inter(
-                                  fontSize: width * 0.068,
+                                  fontSize: width * 0.065,
                                   color: palette.$3.withValues(alpha: 0.78),
                                 ),
                               ),
@@ -443,7 +553,7 @@ class _KutuphaneScreenState extends State<KutuphaneScreen> {
                           ],
                         ),
                         Container(
-                          width: 20,
+                          width: 24,
                           height: 2,
                           color: palette.$2.withValues(alpha: 0.6),
                         ),
@@ -521,6 +631,29 @@ class _KutuphaneScreenState extends State<KutuphaneScreen> {
         ),
       ),
     );
+  }
+
+  List<PopupMenuEntry<String>> _bookMenuItems(Map<String, dynamic> book) {
+    final hasCover = book['coverPath'] != null &&
+        File(book['coverPath'] as String).existsSync();
+    return [
+      const PopupMenuItem(value: 'cover', child: Text('Kapak Resmi Seç')),
+      if (hasCover)
+        const PopupMenuItem(
+            value: 'reset_cover', child: Text('Klasik Kapağa Dön')),
+      const PopupMenuItem(value: 'edit', child: Text('Bilgileri Düzenle')),
+      const PopupMenuItem(
+        value: 'del',
+        child: Text('Sil', style: TextStyle(color: Colors.red)),
+      ),
+    ];
+  }
+
+  void _handleBookMenu(String action, int origIndex) {
+    if (action == 'cover') _pickCustomCover(origIndex);
+    if (action == 'reset_cover') _removeCustomCover(origIndex);
+    if (action == 'edit') _editBookInfo(origIndex);
+    if (action == 'del') _deleteBook(origIndex);
   }
 
   @override
@@ -699,6 +832,7 @@ class _KutuphaneScreenState extends State<KutuphaneScreen> {
                             duration: const Duration(milliseconds: 220),
                             child: GestureDetector(
                               onTap: () => _openBook(_books[idx]),
+                              onLongPress: () => _editBookInfo(idx),
                               child: _build3DBookCover(_books[idx], idx),
                             ),
                           ),
@@ -851,7 +985,7 @@ class _KutuphaneScreenState extends State<KutuphaneScreen> {
             ),
             if (_gridMode)
               SliverPadding(
-                padding: const EdgeInsets.fromLTRB(20, 4, 20, 100),
+                padding: const EdgeInsets.fromLTRB(20, 4, 20, 110),
                 sliver: SliverGrid(
                   gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
                     crossAxisCount: 2,
@@ -902,19 +1036,9 @@ class _KutuphaneScreenState extends State<KutuphaneScreen> {
                                   padding: EdgeInsets.zero,
                                   icon: const Icon(Icons.more_vert,
                                       size: 18, color: Color(0xFF6B6257)),
-                                  onSelected: (v) {
-                                    if (v == 'edit') _editBookInfo(origIndex);
-                                    if (v == 'del') _deleteBook(origIndex);
-                                  },
-                                  itemBuilder: (_) => const [
-                                    PopupMenuItem(
-                                        value: 'edit', child: Text('Düzenle')),
-                                    PopupMenuItem(
-                                        value: 'del',
-                                        child: Text('Sil',
-                                            style:
-                                                TextStyle(color: Colors.red))),
-                                  ],
+                                  onSelected: (v) =>
+                                      _handleBookMenu(v, origIndex),
+                                  itemBuilder: (_) => _bookMenuItems(book),
                                 ),
                               ],
                             ),
@@ -935,7 +1059,7 @@ class _KutuphaneScreenState extends State<KutuphaneScreen> {
               )
             else
               SliverPadding(
-                padding: const EdgeInsets.fromLTRB(20, 4, 20, 100),
+                padding: const EdgeInsets.fromLTRB(20, 4, 20, 110),
                 sliver: SliverList(
                   delegate: SliverChildBuilderDelegate(
                     (_, i) {
@@ -954,6 +1078,7 @@ class _KutuphaneScreenState extends State<KutuphaneScreen> {
                         child: ListTile(
                           contentPadding: const EdgeInsets.all(10),
                           onTap: () => _openBook(book),
+                          onLongPress: () => _editBookInfo(origIndex),
                           leading: _build3DBookCover(
                             book,
                             origIndex,
@@ -971,18 +1096,8 @@ class _KutuphaneScreenState extends State<KutuphaneScreen> {
                                 fontSize: 12.5, color: const Color(0xFF6B6257)),
                           ),
                           trailing: PopupMenuButton<String>(
-                            onSelected: (v) {
-                              if (v == 'edit') _editBookInfo(origIndex);
-                              if (v == 'del') _deleteBook(origIndex);
-                            },
-                            itemBuilder: (_) => const [
-                              PopupMenuItem(
-                                  value: 'edit', child: Text('Düzenle')),
-                              PopupMenuItem(
-                                  value: 'del',
-                                  child: Text('Sil',
-                                      style: TextStyle(color: Colors.red))),
-                            ],
+                            onSelected: (v) => _handleBookMenu(v, origIndex),
+                            itemBuilder: (_) => _bookMenuItems(book),
                           ),
                         ),
                       );
