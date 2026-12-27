@@ -31,7 +31,7 @@ jobs:
           flutter create --platforms=android --org com.risalet.app risalet
           cd risalet
           cp ../../pubspec.yaml .
-          cp ../../lib/main.dart lib/main.dart
+          cp ../../lib/*.dart lib/
 
           python3 - <<'EOF'
           from collections import deque
