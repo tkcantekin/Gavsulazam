@@ -5,7 +5,6 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:path_provider/path_provider.dart';
-import 'package:epub_view/epub_view.dart' hide Image;
 import 'okuyucu.dart';
 
 class KutuphaneScreen extends StatefulWidget {
@@ -57,23 +56,64 @@ class _KutuphaneScreenState extends State<KutuphaneScreen> {
     await prefs.setString('kutuphane_books', jsonEncode(_books));
   }
 
+  Future<String?> _detectFormat(List<int> headerBytes, String fileName) async {
+    if (headerBytes.length >= 4 &&
+        headerBytes[0] == 0x25 &&
+        headerBytes[1] == 0x50 &&
+        headerBytes[2] == 0x44 &&
+        headerBytes[3] == 0x46) {
+      return 'pdf'; // %PDF
+    }
+    if (headerBytes.length >= 2 &&
+        headerBytes[0] == 0x50 &&
+        headerBytes[1] == 0x4B) {
+      return 'epub'; // PK (ZIP/EPUB)
+    }
+    final lower = fileName.toLowerCase();
+    if (lower.endsWith('.epub')) return 'epub';
+    if (lower.endsWith('.pdf')) return 'pdf';
+    return null;
+  }
+
   Future<void> _addBook() async {
     final result = await FilePicker.platform.pickFiles(
-      type: FileType.custom,
-      allowedExtensions: ['pdf', 'epub'],
+      type: FileType.any,
+      withData: true,
     );
     if (result == null || result.files.isEmpty) return;
     final picked = result.files.first;
-    if (picked.path == null) return;
 
-    final srcPath = picked.path!;
-    final lower = srcPath.toLowerCase();
-    final ext = lower.endsWith('.epub') ? 'epub' : 'pdf';
-    final fileName = picked.name;
-    var bookTitle = fileName.replaceAll(
+    List<int> fileBytes;
+    if (picked.path != null && File(picked.path!).existsSync()) {
+      fileBytes = await File(picked.path!).readAsBytes();
+    } else if (picked.bytes != null) {
+      fileBytes = picked.bytes!;
+    } else {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Dosya okunamadı, lütfen tekrar deneyin.')),
+        );
+      }
+      return;
+    }
+
+    final ext = await _detectFormat(fileBytes, picked.name);
+    if (ext == null) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Lütfen sadece .EPUB veya .PDF uzantılı bir kitap seçin.'),
+          ),
+        );
+      }
+      return;
+    }
+
+    var bookTitle = picked.name.replaceAll(
       RegExp(r'\.(pdf|epub)$', caseSensitive: false),
       '',
     );
+    if (bookTitle.trim().isEmpty) bookTitle = 'Kitap';
     var bookAuthor = ext == 'epub' ? 'E-Kitap (EPUB)' : 'PDF Eser';
     int totalChapters = 1;
     String? coverPath;
@@ -81,32 +121,24 @@ class _KutuphaneScreenState extends State<KutuphaneScreen> {
     final dir = await getApplicationDocumentsDirectory();
     final id = DateTime.now().millisecondsSinceEpoch.toString();
     final destPath = '${dir.path}/risalet_book_$id.$ext';
-    await File(srcPath).copy(destPath);
+    await File(destPath).writeAsBytes(fileBytes);
 
     if (ext == 'epub') {
       try {
-        final book = await EpubDocument.openFile(File(destPath));
-        if ((book.Title ?? '').trim().isNotEmpty) {
-          bookTitle = book.Title!.trim();
+        final parsed = await parseEpubFileSafe(destPath);
+        if ((parsed.title ?? '').trim().isNotEmpty) {
+          bookTitle = parsed.title!.trim();
         }
-        if ((book.Author ?? '').trim().isNotEmpty) {
-          bookAuthor = book.Author!.trim();
+        if ((parsed.author ?? '').trim().isNotEmpty) {
+          bookAuthor = parsed.author!.trim();
         }
-        final chs = extractEpubChapters(book);
-        if (chs.isNotEmpty) totalChapters = chs.length;
-
-        final imgs = book.Content?.Images;
-        if (imgs != null && imgs.isNotEmpty) {
-          final coverEntry = imgs.entries.firstWhere(
-            (e) => e.key.toLowerCase().contains('cover'),
-            orElse: () => imgs.entries.first,
-          );
-          final bytes = coverEntry.value.Content;
-          if (bytes != null && bytes.isNotEmpty) {
-            final cPath = '${dir.path}/risalet_cover_$id.jpg';
-            await File(cPath).writeAsBytes(bytes);
-            coverPath = cPath;
-          }
+        if (parsed.chapters.isNotEmpty) {
+          totalChapters = parsed.chapters.length;
+        }
+        if (parsed.coverBytes != null && parsed.coverBytes!.isNotEmpty) {
+          final cPath = '${dir.path}/risalet_cover_$id.jpg';
+          await File(cPath).writeAsBytes(parsed.coverBytes!);
+          coverPath = cPath;
         }
       } catch (_) {}
     }
@@ -205,14 +237,24 @@ class _KutuphaneScreenState extends State<KutuphaneScreen> {
 
   Future<void> _openBook(Map<String, dynamic> book) async {
     final path = book['path'] as String;
-    if (!File(path).existsSync()) {
+    final file = File(path);
+    if (!file.existsSync()) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Kitap dosyası bulunamadı.')),
       );
       return;
     }
 
-    if (book['ext'] == 'epub') {
+    String ext = (book['ext'] ?? 'pdf').toString();
+    try {
+      final header = await file.openRead(0, 4).fold<List<int>>(
+          [], (prev, chunk) => prev..addAll(chunk));
+      final detected = await _detectFormat(header, path);
+      if (detected != null) ext = detected;
+    } catch (_) {}
+
+    if (!mounted) return;
+    if (ext == 'epub') {
       await Navigator.push(
         context,
         MaterialPageRoute(
