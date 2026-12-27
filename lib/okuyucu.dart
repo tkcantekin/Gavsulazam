@@ -1,5 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
+import 'package:archive/archive.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -133,6 +135,20 @@ class KitapBolum {
   });
 }
 
+class EpubYuklemeSonucu {
+  final String? title;
+  final String? author;
+  final List<KitapBolum> chapters;
+  final Uint8List? coverBytes;
+
+  const EpubYuklemeSonucu({
+    this.title,
+    this.author,
+    required this.chapters,
+    this.coverBytes,
+  });
+}
+
 String _stripHarekeler(String text) {
   return text.replaceAll(RegExp(r'[\u064B-\u065F\u0670\u06D6-\u06ED]'), '');
 }
@@ -145,6 +161,7 @@ String _decodeHtmlEntities(String input) {
       .replaceAll('&gt;', '>')
       .replaceAll('&quot;', '"')
       .replaceAll('&#39;', "'")
+      .replaceAll('&apos;', "'")
       .replaceAll('&rsquo;', '’')
       .replaceAll('&lsquo;', '‘')
       .replaceAll('&ldquo;', '“')
@@ -175,6 +192,25 @@ bool _isPredominantlyArabic(String text) {
   return arabicMatches > 0 && arabicMatches >= latinMatches;
 }
 
+int _naturalCompare(String a, String b) {
+  final reg = RegExp(r'(\d+|\D+)');
+  final ma = reg.allMatches(a).map((m) => m.group(0)!).toList();
+  final mb = reg.allMatches(b).map((m) => m.group(0)!).toList();
+  final len = ma.length < mb.length ? ma.length : mb.length;
+  for (int i = 0; i < len; i++) {
+    final na = int.tryParse(ma[i]);
+    final nb = int.tryParse(mb[i]);
+    if (na != null && nb != null) {
+      final c = na.compareTo(nb);
+      if (c != 0) return c;
+    } else {
+      final c = ma[i].compareTo(mb[i]);
+      if (c != 0) return c;
+    }
+  }
+  return ma.length.compareTo(mb.length);
+}
+
 List<_ReaderBlock> _parseEpubHtmlToBlocks(String html) {
   if (html.trim().isEmpty) return [];
   var cleaned = html
@@ -192,7 +228,7 @@ List<_ReaderBlock> _parseEpubHtmlToBlocks(String html) {
   cleaned = cleaned
       .replaceAll(RegExp(r'<br\s*/?>', caseSensitive: false), '\n')
       .replaceAll(
-          RegExp(r'</(p|div|li|blockquote|tr|section|article)>',
+          RegExp(r'</(p|div|li|blockquote|tr|section|article|h[1-6])>',
               caseSensitive: false),
           '\n\n')
       .replaceAll(RegExp(r'<[^>]+>'), ' ');
@@ -240,11 +276,11 @@ List<KitapBolum> extractEpubChapters(EpubBook book) {
 
   if (rawList.isEmpty && book.Content?.Html != null) {
     final entries = book.Content!.Html!.entries.toList()
-      ..sort((a, b) => a.key.compareTo(b.key));
+      ..sort((a, b) => _naturalCompare(a.key, b.key));
     for (final e in entries) {
       final html = e.value.Content ?? '';
       if (html.trim().isNotEmpty) {
-        rawList.add({'title': e.key, 'html': html});
+        rawList.add({'title': '', 'html': html});
       }
     }
   }
@@ -254,7 +290,10 @@ List<KitapBolum> extractEpubChapters(EpubBook book) {
     final blocks = _parseEpubHtmlToBlocks(rawList[i]['html'] ?? '');
     if (blocks.isEmpty) continue;
     var title = rawList[i]['title'] ?? '';
-    if (title.isEmpty) title = 'Bölüm ${chapters.length + 1}';
+    if (title.isEmpty) {
+      final h = blocks.where((b) => b.isHeading).toList();
+      title = h.isNotEmpty ? h.first.text : 'Bölüm ${chapters.length + 1}';
+    }
     chapters.add(KitapBolum(
       index: chapters.length,
       title: title,
@@ -262,6 +301,217 @@ List<KitapBolum> extractEpubChapters(EpubBook book) {
     ));
   }
   return chapters;
+}
+
+String _resolveZipPath(String baseDir, String href) {
+  var clean = href.split('#').first.split('?').first.trim();
+  try {
+    clean = Uri.decodeComponent(clean);
+  } catch (_) {}
+  final combined = baseDir.isEmpty || clean.startsWith('/')
+      ? clean.replaceFirst(RegExp(r'^/+'), '')
+      : '$baseDir$clean';
+  final parts = <String>[];
+  for (final seg in combined.split('/')) {
+    if (seg.isEmpty || seg == '.') continue;
+    if (seg == '..') {
+      if (parts.isNotEmpty) parts.removeLast();
+    } else {
+      parts.add(seg);
+    }
+  }
+  return parts.join('/');
+}
+
+String? _attrVal(String tag, String attrName) {
+  final m = RegExp(
+    '''\\b$attrName\\s*=\\s*(?:"([^"]*)"|'([^']*)')''',
+    caseSensitive: false,
+  ).firstMatch(tag);
+  return m?.group(1) ?? m?.group(2);
+}
+
+EpubYuklemeSonucu _parseEpubFromZipBytes(List<int> bytes) {
+  final archive = ZipDecoder().decodeBytes(bytes);
+  final fileMap = <String, ArchiveFile>{};
+  for (final f in archive) {
+    if (f.isFile) {
+      final norm = f.name.replaceAll('\\', '/').replaceFirst(RegExp(r'^/+'), '');
+      fileMap[norm.toLowerCase()] = f;
+    }
+  }
+
+  String? opfPath;
+  final container = fileMap['meta-inf/container.xml'];
+  if (container != null) {
+    final cXml = utf8.decode(container.content as List<int>, allowMalformed: true);
+    final m = RegExp(r'''full-path\s*=\s*["']([^"']+)["']''',
+            caseSensitive: false)
+        .firstMatch(cXml);
+    if (m != null) opfPath = m.group(1)?.replaceAll('\\', '/');
+  }
+  if (opfPath == null || !fileMap.containsKey(opfPath.toLowerCase())) {
+    for (final k in fileMap.keys) {
+      if (k.endsWith('.opf')) {
+        opfPath = k;
+        break;
+      }
+    }
+  }
+
+  String? title;
+  String? author;
+  Uint8List? coverBytes;
+  final orderedHtmlPaths = <String>[];
+
+  if (opfPath != null && fileMap.containsKey(opfPath.toLowerCase())) {
+    final opfFile = fileMap[opfPath.toLowerCase()]!;
+    final opfXml =
+        utf8.decode(opfFile.content as List<int>, allowMalformed: true);
+    final slashIdx = opfPath.lastIndexOf('/');
+    final opfDir = slashIdx >= 0 ? opfPath.substring(0, slashIdx + 1) : '';
+
+    final tMatch = RegExp(r'<dc:title[^>]*>([\s\S]*?)</dc:title>',
+            caseSensitive: false)
+        .firstMatch(opfXml);
+    if (tMatch != null) {
+      title = _decodeHtmlEntities(
+          tMatch.group(1)!.replaceAll(RegExp(r'<[^>]+>'), '').trim());
+    }
+
+    final aMatch = RegExp(r'<dc:creator[^>]*>([\s\S]*?)</dc:creator>',
+            caseSensitive: false)
+        .firstMatch(opfXml);
+    if (aMatch != null) {
+      author = _decodeHtmlEntities(
+          aMatch.group(1)!.replaceAll(RegExp(r'<[^>]+>'), '').trim());
+    }
+
+    final manifestHrefs = <String, String>{};
+    final manifestMedia = <String, String>{};
+    String? coverHref;
+
+    for (final m
+        in RegExp(r'<item\b[^>]*>', caseSensitive: false).allMatches(opfXml)) {
+      final tag = m.group(0)!;
+      final id = _attrVal(tag, 'id');
+      final href = _attrVal(tag, 'href');
+      final media = (_attrVal(tag, 'media-type') ?? '').toLowerCase();
+      final props = (_attrVal(tag, 'properties') ?? '').toLowerCase();
+      if (id != null && href != null) {
+        final resolved = _resolveZipPath(opfDir, href);
+        manifestHrefs[id] = resolved;
+        manifestMedia[id] = media;
+        if (props.contains('cover-image') ||
+            (media.startsWith('image/') &&
+                (id.toLowerCase().contains('cover') ||
+                    href.toLowerCase().contains('cover')))) {
+          coverHref ??= resolved;
+        }
+      }
+    }
+
+    if (coverHref != null && fileMap.containsKey(coverHref.toLowerCase())) {
+      coverBytes =
+          Uint8List.fromList(fileMap[coverHref.toLowerCase()]!.content as List<int>);
+    }
+
+    for (final m in RegExp(r'<itemref\b[^>]*>', caseSensitive: false)
+        .allMatches(opfXml)) {
+      final idref = _attrVal(m.group(0)!, 'idref');
+      if (idref != null && manifestHrefs.containsKey(idref)) {
+        final p = manifestHrefs[idref]!;
+        final media = manifestMedia[idref] ?? '';
+        if (media.contains('html') ||
+            p.toLowerCase().endsWith('.html') ||
+            p.toLowerCase().endsWith('.xhtml') ||
+            p.toLowerCase().endsWith('.htm')) {
+          orderedHtmlPaths.add(p);
+        }
+      }
+    }
+  }
+
+  if (orderedHtmlPaths.isEmpty) {
+    final allHtml = fileMap.keys
+        .where((k) =>
+            k.endsWith('.xhtml') || k.endsWith('.html') || k.endsWith('.htm'))
+        .toList()
+      ..sort(_naturalCompare);
+    final nonNav = allHtml
+        .where((k) => !k.endsWith('nav.xhtml') && !k.endsWith('toc.xhtml'))
+        .toList();
+    orderedHtmlPaths.addAll(nonNav.isNotEmpty ? nonNav : allHtml);
+  }
+
+  final chapters = <KitapBolum>[];
+  for (final p in orderedHtmlPaths) {
+    final f = fileMap[p.toLowerCase()];
+    if (f == null) continue;
+    final html = utf8.decode(f.content as List<int>, allowMalformed: true);
+    final blocks = _parseEpubHtmlToBlocks(html);
+    if (blocks.isEmpty) continue;
+
+    String chTitle = '';
+    final headingBlocks = blocks.where((b) => b.isHeading).toList();
+    if (headingBlocks.isNotEmpty) {
+      chTitle = headingBlocks.first.text;
+    } else {
+      final headTitle =
+          RegExp(r'<title[^>]*>([\s\S]*?)</title>', caseSensitive: false)
+              .firstMatch(html);
+      if (headTitle != null) {
+        chTitle = _decodeHtmlEntities(
+            headTitle.group(1)!.replaceAll(RegExp(r'<[^>]+>'), '').trim());
+      }
+    }
+    if (chTitle.isEmpty || chTitle == title) {
+      chTitle = 'Bölüm ${chapters.length + 1}';
+    }
+
+    chapters.add(KitapBolum(
+      index: chapters.length,
+      title: chTitle,
+      blocks: blocks,
+    ));
+  }
+
+  return EpubYuklemeSonucu(
+    title: title,
+    author: author,
+    chapters: chapters,
+    coverBytes: coverBytes,
+  );
+}
+
+Future<EpubYuklemeSonucu> parseEpubFileSafe(String path) async {
+  final file = File(path);
+  final bytes = await file.readAsBytes();
+
+  try {
+    final book = await EpubDocument.openData(bytes);
+    final extracted = extractEpubChapters(book);
+    if (extracted.isNotEmpty) {
+      Uint8List? coverBytes;
+      final imgs = book.Content?.Images;
+      if (imgs != null && imgs.isNotEmpty) {
+        final coverEntry = imgs.entries.firstWhere(
+          (e) => e.key.toLowerCase().contains('cover'),
+          orElse: () => imgs.entries.first,
+        );
+        final c = coverEntry.value.Content;
+        if (c != null && c.isNotEmpty) coverBytes = Uint8List.fromList(c);
+      }
+      return EpubYuklemeSonucu(
+        title: book.Title?.trim(),
+        author: book.Author?.trim(),
+        chapters: extracted,
+        coverBytes: coverBytes,
+      );
+    }
+  } catch (_) {}
+
+  return _parseEpubFromZipBytes(bytes);
 }
 
 Future<void> _updateBookProgressInStorage(
@@ -521,9 +771,9 @@ class _EpubReaderPageState extends State<EpubReaderPage> {
     }
 
     try {
-      final book = await EpubDocument.openFile(File(widget.epubPath));
-      final extracted = extractEpubChapters(book);
+      final parsed = await parseEpubFileSafe(widget.epubPath);
       if (!mounted) return;
+      final extracted = parsed.chapters;
       final safeIndex =
           extracted.isEmpty ? 0 : savedChapter.clamp(0, extracted.length - 1);
 
@@ -537,7 +787,7 @@ class _EpubReaderPageState extends State<EpubReaderPage> {
         widget.bookId,
         currentChapter: safeIndex + 1,
         totalChapters: extracted.isEmpty ? 1 : extracted.length,
-        author: (book.Author ?? '').trim(),
+        author: parsed.author,
       );
     } catch (e) {
       if (!mounted) return;
