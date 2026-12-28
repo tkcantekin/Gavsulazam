@@ -62,11 +62,13 @@ class _EsmaListeEkraniState extends State<EsmaListeEkrani> {
 
   Future<void> _loadOrFetch1001Esma({bool forceRefresh = false}) async {
     final prefs = await SharedPreferences.getInstance();
+    await prefs.remove('esma_1001_full_cache_v1');
+
     if (!forceRefresh) {
-      final cachedRaw = prefs.getString('esma_1001_full_cache_v1');
+      final cachedRaw = prefs.getString('esma_1001_full_cache_v2');
       if (cachedRaw != null) {
         final decoded = _decodeCachedList(cachedRaw);
-        if (decoded.length > 50) {
+        if (decoded.length > 200) {
           if (mounted) setState(() => _items = decoded);
           return;
         }
@@ -78,10 +80,10 @@ class _EsmaListeEkraniState extends State<EsmaListeEkrani> {
       final res = await http
           .get(Uri.parse(
               'https://raw.githubusercontent.com/alperenugus/Cevsen/main/Cevsen.json'))
-          .timeout(const Duration(seconds: 20));
+          .timeout(const Duration(seconds: 25));
       if (res.statusCode == 200) {
         final parsed = _parseCevsenDataset(jsonDecode(res.body));
-        if (parsed.length > 50) {
+        if (parsed.length > 200) {
           final encoded = jsonEncode(parsed
               .map((e) => {
                     'sira': e.sira,
@@ -90,7 +92,7 @@ class _EsmaListeEkraniState extends State<EsmaListeEkrani> {
                     'anlam': e.anlam,
                   })
               .toList());
-          await prefs.setString('esma_1001_full_cache_v1', encoded);
+          await prefs.setString('esma_1001_full_cache_v2', encoded);
           if (mounted) setState(() => _items = parsed);
         }
       }
@@ -116,22 +118,40 @@ class _EsmaListeEkraniState extends State<EsmaListeEkrani> {
     }
   }
 
-  bool _isRefrainOrIntro(String tr, String ar) {
-    final lt = tr.toLowerCase();
+  String _turkishUpper(String input) {
+    return input.replaceAll('i', 'İ').replaceAll('ı', 'I').toUpperCase();
+  }
+
+  bool _isRefrainOrIntro(String tr, String ar, String mn) {
+    final lt = tr.toLowerCase().trim();
+    final lm = mn.toLowerCase().trim();
+    final la = ar.trim();
+
+    if (lt.startsWith('yâ ') ||
+        lt.startsWith('ya ') ||
+        la.startsWith('يَا') ||
+        la.startsWith('يا')) {
+      return false;
+    }
+
     if (lt.contains('sübhâneke') ||
         lt.contains('subhaneke') ||
         lt.contains('es\'elüke') ||
         lt.contains('eselüke') ||
         lt.contains('allâhümme innî') ||
+        lt.contains('allahümme inni') ||
+        lt.contains('ve es\'elüke') ||
         lt.contains('hallisnâ') ||
-        lt.contains('ecirnâ')) {
+        lt.contains('ecirnâ') ||
+        lm.contains('istiyor ve yalvarıyorum') ||
+        lm.contains('tenzih ederim')) {
       return true;
     }
-    if (ar.contains('سُبْحَانَكَ') ||
-        ar.contains('اَسْئَلُكَ') ||
-        ar.contains('أَسْأَلُكَ') ||
-        ar.contains('خَلِّصْنَا') ||
-        ar.contains('اَجِرْنَا')) {
+    if (la.contains('سُبْحَانَكَ') ||
+        la.contains('اَسْئَلُكَ') ||
+        la.contains('أَسْأَلُكَ') ||
+        la.contains('خَلِّصْنَا') ||
+        la.contains('اَجِرْنَا')) {
       return true;
     }
     return false;
@@ -140,124 +160,87 @@ class _EsmaListeEkraniState extends State<EsmaListeEkrani> {
   List<EsmaModel> _parseCevsenDataset(dynamic root) {
     final rawEntries = <Map<String, String>>[];
 
-    void extractItem(dynamic node) {
+    void extractNode(dynamic node) {
       if (node is List) {
         for (final el in node) {
-          extractItem(el);
+          extractNode(el);
         }
         return;
       }
       if (node is Map) {
-        // 1) Tekil esma objesi kontrolü
-        final ar = (node['arabic'] ??
-                node['arapca'] ??
-                node['ar'] ??
-                node['arabic_text'] ??
-                '')
-            .toString()
-            .trim();
-        final tr = (node['transliteration'] ??
-                node['okunus'] ??
-                node['okunusu'] ??
-                node['turkish_reading'] ??
-                node['latin'] ??
-                node['turkish'] ??
-                node['turkce'] ??
-                '')
-            .toString()
-            .trim();
-        final mn = (node['meaning'] ??
-                node['anlam'] ??
-                node['anlami'] ??
-                node['turkish_meaning'] ??
-                node['meal'] ??
-                node['tr'] ??
-                '')
-            .toString()
-            .trim();
-
-        if (ar.isNotEmpty &&
-            (tr.isNotEmpty || mn.isNotEmpty) &&
-            !node.containsKey('items') &&
-            !node.containsKey('names') &&
-            !node.containsKey('esmalar') &&
-            !node.containsKey('lines')) {
-          rawEntries.add({
-            'ar': ar,
-            'tr': tr.isNotEmpty ? tr : mn,
-            'mn': mn.isNotEmpty ? mn : tr,
-          });
-          return;
-        }
-
-        // 2) Bâb içindeki paralel listeler (arabic: [...], transliteration: [...], meaning: [...])
-        for (final listKey in [
-          'names',
-          'items',
-          'esmalar',
-          'lines',
-          'phrases',
-          'babs',
-          'chapters',
-          'data',
-          'cevsen',
-        ]) {
-          if (node[listKey] is List) {
-            extractItem(node[listKey]);
-            return;
-          }
-        }
-
-        final arList = node['arabic'] ?? node['arapca'] ?? node['ar'];
-        final trList = node['transliteration'] ??
+        final arRaw = node['arabic'] ?? node['arapca'] ?? node['ar'];
+        final trRaw = node['transliteration'] ??
             node['okunus'] ??
+            node['okunusu'] ??
+            node['latin'] ??
             node['turkish'] ??
             node['turkce'];
-        final mnList =
-            node['meaning'] ?? node['anlam'] ?? node['meal'] ?? node['tr'];
-        if (arList is List) {
-          for (int i = 0; i < arList.length; i++) {
-            final aVal = arList[i].toString().trim();
-            final tVal = (trList is List && i < trList.length)
-                ? trList[i].toString().trim()
-                : '';
-            final mVal = (mnList is List && i < mnList.length)
-                ? mnList[i].toString().trim()
-                : '';
-            if (aVal.isNotEmpty) {
-              rawEntries.add({
-                'ar': aVal,
-                'tr': tVal.isNotEmpty ? tVal : mVal,
-                'mn': mVal.isNotEmpty ? mVal : tVal,
-              });
+        final mnRaw = node['turkish_translation'] ??
+            node['turkish_meaning'] ??
+            node['meaning'] ??
+            node['anlam'] ??
+            node['anlami'] ??
+            node['meal'] ??
+            node['tr'];
+
+        // 1) Bâb içindeki paralel listeler (arabic: [...], transliteration: [...], turkish_translation: [...])
+        if (arRaw is List) {
+          final trList = trRaw is List ? trRaw : const [];
+          final mnList = mnRaw is List ? mnRaw : const [];
+          for (int i = 0; i < arRaw.length; i++) {
+            final aVal = arRaw[i].toString().trim();
+            final tVal =
+                i < trList.length ? trList[i].toString().trim() : '';
+            final mVal =
+                i < mnList.length ? mnList[i].toString().trim() : '';
+            if (aVal.isNotEmpty || tVal.isNotEmpty) {
+              rawEntries.add({'ar': aVal, 'tr': tVal, 'mn': mVal});
             }
           }
           return;
         }
 
+        // 2) Tekil esma objesi (arRaw ve trRaw String ise)
+        if (arRaw is String && (trRaw is String || mnRaw is String)) {
+          final aVal = arRaw.trim();
+          final tVal = trRaw is String ? trRaw.trim() : '';
+          final mVal = mnRaw is String ? mnRaw.trim() : '';
+          if (aVal.isNotEmpty || tVal.isNotEmpty) {
+            rawEntries.add({'ar': aVal, 'tr': tVal, 'mn': mVal});
+            return;
+          }
+        }
+
+        // 3) Alt liste veya map alanlarını gez
         for (final v in node.values) {
-          if (v is List || v is Map) extractItem(v);
+          if (v is List || v is Map) extractNode(v);
         }
       }
     }
 
-    extractItem(root);
+    extractNode(root);
 
     final result = <EsmaModel>[];
     for (final e in rawEntries) {
-      final ar = e['ar'] ?? '';
-      final tr = e['tr'] ?? '';
-      final mn = e['mn'] ?? '';
+      final ar = (e['ar'] ?? '').trim();
+      final tr = (e['tr'] ?? '').trim();
+      final mn = (e['mn'] ?? '').trim();
       if (ar.isEmpty && tr.isEmpty) continue;
-      if (_isRefrainOrIntro(tr, ar)) continue;
+      if (_isRefrainOrIntro(tr, ar, mn)) continue;
 
-      final cleanTr = tr.replaceAll(RegExp(r'^\d+[.\)]\s*'), '').trim();
-      final cleanMn = mn.replaceAll(RegExp(r'^\d+[.\)]\s*'), '').trim();
+      final cleanTr = tr
+          .replaceAll(RegExp(r'^\d+[.\)]\s*'), '')
+          .replaceAll(RegExp(r'[,،]+$'), '')
+          .trim();
+      final cleanMn = mn
+          .replaceAll(RegExp(r'^\d+[.\)]\s*'), '')
+          .replaceAll(RegExp(r'[,،]+$'), '')
+          .trim();
 
       result.add(EsmaModel(
         sira: result.length + 1,
         arapca: ar,
-        turkce: cleanTr.toUpperCase(),
+        turkce: _turkishUpper(cleanTr),
         anlam: cleanMn,
       ));
     }
@@ -546,14 +529,16 @@ class _EsmaListeEkraniState extends State<EsmaListeEkrani> {
                     color: s.primaryColor,
                   ),
                 ),
-                const SizedBox(height: 4),
-                Text(
-                  item.anlam,
-                  style: s.getLatinStyle(
-                    size: s.latinFontSize - 1,
-                    color: s.textSecondary,
+                if (item.anlam.isNotEmpty) ...[
+                  const SizedBox(height: 4),
+                  Text(
+                    item.anlam,
+                    style: s.getLatinStyle(
+                      size: s.latinFontSize - 1,
+                      color: s.textSecondary,
+                    ),
                   ),
-                ),
+                ],
               ],
             ),
           ),
