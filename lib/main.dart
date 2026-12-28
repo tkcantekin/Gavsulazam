@@ -54,28 +54,42 @@ class NotificationHelper {
   }
 
   static Future<void> showPersistentPrayerNotification({
-    required String locationLabel,
     required String nextPrayerName,
-    required String nextPrayerTime,
-    required String remainingLabel,
+    required String remainingHhMm,
+    required int nextPrayerMillis,
+    required Map<String, String> times,
   }) async {
-    const androidDetails = AndroidNotificationDetails(
-      'risalet_persistent_prayer',
+    final line1 =
+        'İmsak ${times['İmsak'] ?? '--:--'}  •  Güneş ${times['Güneş'] ?? '--:--'}  •  Öğle ${times['Öğle'] ?? '--:--'}';
+    final line2 =
+        'İkindi ${times['İkindi'] ?? '--:--'}  •  Akşam ${times['Akşam'] ?? '--:--'}  •  Yatsı ${times['Yatsı'] ?? '--:--'}';
+    final compact =
+        'İmsak ${times['İmsak']} • Öğle ${times['Öğle']} • İkindi ${times['İkindi']} • Akşam ${times['Akşam']} • Yatsı ${times['Yatsı']}';
+
+    final androidDetails = AndroidNotificationDetails(
+      'risalet_persistent_prayer_v2',
       'Risalet Namaz Vakitleri',
-      channelDescription: 'Bildirim çubuğunda gelecek namaz vakti ve kalan süre',
+      channelDescription: 'Tüm vakitler ve sıradaki vakte kalan sayaç',
       importance: Importance.low,
       priority: Priority.low,
       ongoing: true,
       autoCancel: false,
-      showWhen: false,
+      onlyAlertOnce: true,
+      showWhen: true,
+      when: nextPrayerMillis,
+      usesChronometer: true,
+      chronometerCountDown: true,
+      styleInformation: BigTextStyleInformation(
+        '$line1\n$line2',
+        contentTitle: '$nextPrayerName: $remainingHhMm',
+      ),
     );
 
     await _plugin.show(
       id: 1001,
-      title: 'Sıradaki Vakit: $nextPrayerName ($nextPrayerTime)',
-      body: 'Kalan Süre: $remainingLabel • $locationLabel',
-      notificationDetails:
-          const NotificationDetails(android: androidDetails),
+      title: '$nextPrayerName: $remainingHhMm',
+      body: compact,
+      notificationDetails: NotificationDetails(android: androidDetails),
     );
   }
 
@@ -462,14 +476,11 @@ class _HomeScreenState extends State<HomeScreen> {
     if (widget.settings.persistentNotification &&
         (forceNotif || now.minute != _lastNotifiedMinute)) {
       _lastNotifiedMinute = now.minute;
-      final remLabel = diff.inHours > 0
-          ? '${diff.inHours} sa ${diff.inMinutes % 60} dk'
-          : '${diff.inMinutes} dk';
       NotificationHelper.showPersistentPrayerNotification(
-        locationLabel: widget.settings.locationLabel,
         nextPrayerName: nextName,
-        nextPrayerTime: _times[nextName]!,
-        remainingLabel: remLabel,
+        remainingHhMm: '$h:$m',
+        nextPrayerMillis: nextDt.millisecondsSinceEpoch,
+        times: _times,
       );
     }
   }
@@ -1013,11 +1024,8 @@ class _HomeScreenState extends State<HomeScreen> {
                     color: s.primaryColor.withValues(alpha: 0.1),
                     borderRadius: BorderRadius.circular(12),
                   ),
-                  child: Icon(
-                    s.getMenuIcon('kuran'),
-                    color: s.primaryColor,
-                    size: 22,
-                  ),
+                  child: s.buildMenuIcon('kuran',
+                      color: s.primaryColor, size: 22),
                 ),
               ],
             ),
@@ -1038,33 +1046,28 @@ class _HomeScreenState extends State<HomeScreen> {
           children: [
             _moduleCard(
               s: s,
-              icon: s.getMenuIcon('dua'),
-              title: s.getMenuTitle('dua'),
+              menuKey: 'dua',
               onTap: () => widget.onNavigate(1),
             ),
             _moduleCard(
               s: s,
-              icon: s.getMenuIcon('zikir'),
-              title: s.getMenuTitle('zikir'),
+              menuKey: 'zikir',
               onTap: () => widget.onNavigate(2),
             ),
             _moduleCard(
               s: s,
-              icon: s.getMenuIcon('salavat'),
-              title: s.getMenuTitle('salavat'),
+              menuKey: 'salavat',
               onTap: () => widget.onNavigate(3),
             ),
             _moduleCard(
               s: s,
-              icon: s.getMenuIcon('kendin_ekle'),
-              title: s.getMenuTitle('kendin_ekle'),
+              menuKey: 'kendin_ekle',
               onTap: () => widget.onNavigate(4),
             ),
           ],
         ),
         const SizedBox(height: 10),
 
-        // ESMAÜL HÜSNA & 1001 ESMA KARTLARI (SOL VE SAĞ)
         Row(
           children: [
             Expanded(
@@ -1072,8 +1075,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 height: 112,
                 child: _moduleCard(
                   s: s,
-                  icon: s.getMenuIcon('esma_husna'),
-                  title: s.getMenuTitle('esma_husna'),
+                  menuKey: 'esma_husna',
                   onTap: () {
                     Navigator.push(
                       context,
@@ -1097,8 +1099,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 height: 112,
                 child: _moduleCard(
                   s: s,
-                  icon: s.getMenuIcon('esma_1001'),
-                  title: s.getMenuTitle('esma_1001'),
+                  menuKey: 'esma_1001',
                   onTap: () {
                     Navigator.push(
                       context,
@@ -1125,8 +1126,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
   Widget _moduleCard({
     required AppSettings s,
-    required IconData icon,
-    required String title,
+    required String menuKey,
     required VoidCallback onTap,
   }) {
     return InkWell(
@@ -1148,11 +1148,11 @@ class _HomeScreenState extends State<HomeScreen> {
                 color: s.primaryColor.withValues(alpha: 0.1),
                 borderRadius: BorderRadius.circular(12),
               ),
-              child: Icon(icon, color: s.primaryColor, size: 24),
+              child: s.buildMenuIcon(menuKey, color: s.primaryColor, size: 24),
             ),
             const SizedBox(height: 8),
             Text(
-              title,
+              s.getMenuTitle(menuKey),
               textAlign: TextAlign.center,
               maxLines: 2,
               style: s.getLatinStyle(size: 14, weight: FontWeight.w700),
