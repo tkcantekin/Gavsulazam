@@ -1,5 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math' as math;
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:image_picker/image_picker.dart';
@@ -60,37 +62,54 @@ class AppSettings extends ChangeNotifier {
     'Lateef': 'Lateef (Akıcı Hat)',
   };
 
-  static const Map<String, IconData> menuIconOptions = {
+  static const List<String> islamicIconKeys = [
+    'islamic_hilal_star',
+    'islamic_kaaba',
+    'islamic_dome',
+    'islamic_rahle',
+    'islamic_tesbih',
+    'islamic_rub_el_hizb',
+    'mosque',
+    'menu_book',
+    'auto_stories',
+    'nights_stay',
+    'bedtime',
+    'auto_awesome',
+    'stars',
+    'brightness_7',
+    'fingerprint',
+    'volunteer_activism',
+    'front_hand',
+    'shield',
+    'explore',
+    'note_add',
+  ];
+
+  static const Map<String, IconData> materialIconMap = {
+    'mosque': Icons.mosque_rounded,
     'menu_book': Icons.menu_book_rounded,
     'auto_stories': Icons.auto_stories_rounded,
-    'fingerprint': Icons.fingerprint_rounded,
-    'auto_awesome': Icons.auto_awesome_rounded,
-    'note_add': Icons.note_add_rounded,
-    'stars': Icons.stars_rounded,
-    'format_list_numbered': Icons.format_list_numbered_rounded,
-    'favorite': Icons.favorite_rounded,
-    'mosque': Icons.mosque_rounded,
-    'shield': Icons.shield_rounded,
-    'edit_note': Icons.edit_note_rounded,
-    'wb_sunny': Icons.wb_sunny_rounded,
     'nights_stay': Icons.nights_stay_rounded,
-    'spa': Icons.spa_rounded,
-    'explore': Icons.explore_rounded,
-    'volunteer_activism': Icons.volunteer_activism_rounded,
-    'bookmark': Icons.bookmark_rounded,
-    'library_books': Icons.library_books_rounded,
-    'verified': Icons.verified_rounded,
+    'bedtime': Icons.bedtime_rounded,
+    'auto_awesome': Icons.auto_awesome_rounded,
+    'stars': Icons.stars_rounded,
     'brightness_7': Icons.brightness_7_rounded,
+    'fingerprint': Icons.fingerprint_rounded,
+    'volunteer_activism': Icons.volunteer_activism_rounded,
+    'front_hand': Icons.front_hand_rounded,
+    'shield': Icons.shield_rounded,
+    'explore': Icons.explore_rounded,
+    'note_add': Icons.note_add_rounded,
   };
 
   static const Map<String, Map<String, String>> defaultMenus = {
-    'kuran': {'title': 'Kur\'an-ı Kerim', 'icon': 'auto_stories'},
-    'dua': {'title': 'Duâ', 'icon': 'menu_book'},
-    'zikir': {'title': 'Zikir', 'icon': 'fingerprint'},
-    'salavat': {'title': 'Salavat-ı Şerife', 'icon': 'auto_awesome'},
+    'kuran': {'title': 'Kur\'an-ı Kerim', 'icon': 'islamic_rahle'},
+    'dua': {'title': 'Duâ', 'icon': 'islamic_hilal_star'},
+    'zikir': {'title': 'Zikir', 'icon': 'islamic_tesbih'},
+    'salavat': {'title': 'Salavat-ı Şerife', 'icon': 'islamic_rub_el_hizb'},
     'kendin_ekle': {'title': 'Kendin Ekle', 'icon': 'note_add'},
-    'esma_husna': {'title': 'Esmaül Hüsna', 'icon': 'stars'},
-    'esma_1001': {'title': '1001 Esma', 'icon': 'format_list_numbered'},
+    'esma_husna': {'title': 'Esmaül Hüsna', 'icon': 'islamic_dome'},
+    'esma_1001': {'title': '1001 Esma', 'icon': 'islamic_kaaba'},
   };
 
   Map<String, String> menuTitles = {
@@ -105,10 +124,41 @@ class AppSettings extends ChangeNotifier {
       menuTitles[key] ?? defaultMenus[key]?['title'] ?? key;
 
   String getMenuIconKey(String key) =>
-      menuIcons[key] ?? defaultMenus[key]?['icon'] ?? 'menu_book';
+      menuIcons[key] ?? defaultMenus[key]?['icon'] ?? 'islamic_hilal_star';
 
-  IconData getMenuIcon(String key) =>
-      menuIconOptions[getMenuIconKey(key)] ?? Icons.menu_book_rounded;
+  Widget buildIconByKey(String iconVal, {Color? color, double size = 24}) {
+    final c = color ?? primaryColor;
+    if (iconVal.startsWith('file:')) {
+      final path = iconVal.substring(5);
+      final f = File(path);
+      if (f.existsSync()) {
+        return ClipRRect(
+          borderRadius: BorderRadius.circular(6),
+          child: Image.file(
+            f,
+            width: size,
+            height: size,
+            fit: BoxFit.contain,
+          ),
+        );
+      }
+    }
+    if (iconVal.startsWith('islamic_')) {
+      return CustomPaint(
+        size: Size(size, size),
+        painter: _IslamicVectorPainter(iconVal, c),
+      );
+    }
+    return Icon(
+      materialIconMap[iconVal] ?? Icons.mosque_rounded,
+      color: c,
+      size: size,
+    );
+  }
+
+  Widget buildMenuIcon(String menuKey, {Color? color, double size = 24}) {
+    return buildIconByKey(getMenuIconKey(menuKey), color: color, size: size);
+  }
 
   Future<void> setMenuCustom(String key, String title, String iconKey) async {
     menuTitles[key] =
@@ -257,13 +307,11 @@ class AppSettings extends ChangeNotifier {
 
     final mtRaw = prefs.getString('menu_titles_json');
     if (mtRaw != null) {
-      final map = Map<String, String>.from(jsonDecode(mtRaw));
-      menuTitles.addAll(map);
+      menuTitles.addAll(Map<String, String>.from(jsonDecode(mtRaw)));
     }
     final miRaw = prefs.getString('menu_icons_json');
     if (miRaw != null) {
-      final map = Map<String, String>.from(jsonDecode(miRaw));
-      menuIcons.addAll(map);
+      menuIcons.addAll(Map<String, String>.from(jsonDecode(miRaw)));
     }
     notifyListeners();
   }
@@ -298,6 +346,122 @@ class AppSettings extends ChangeNotifier {
   }
 }
 
+class _IslamicVectorPainter extends CustomPainter {
+  final String type;
+  final Color color;
+  _IslamicVectorPainter(this.type, this.color);
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final w = size.width;
+    final h = size.height;
+    final fill = Paint()
+      ..color = color
+      ..style = PaintingStyle.fill
+      ..isAntiAlias = true;
+    final stroke = Paint()
+      ..color = color
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = w * 0.085
+      ..strokeCap = StrokeCap.round
+      ..strokeJoin = StrokeJoin.round
+      ..isAntiAlias = true;
+
+    if (type == 'islamic_hilal_star') {
+      final outer = Path()
+        ..addOval(Rect.fromCircle(
+            center: Offset(w * 0.45, h * 0.52), radius: w * 0.36));
+      final inner = Path()
+        ..addOval(Rect.fromCircle(
+            center: Offset(w * 0.57, h * 0.47), radius: w * 0.29));
+      canvas.drawPath(
+          Path.combine(PathOperation.difference, outer, inner), fill);
+      _drawStar(canvas, Offset(w * 0.72, h * 0.34), w * 0.13, fill);
+    } else if (type == 'islamic_kaaba') {
+      final body = Path()
+        ..addRRect(RRect.fromRectAndRadius(
+            Rect.fromLTWH(w * 0.18, h * 0.16, w * 0.64, h * 0.68),
+            Radius.circular(w * 0.07)));
+      final band = Path()
+        ..addRect(Rect.fromLTWH(w * 0.18, h * 0.31, w * 0.64, h * 0.11));
+      final door = Path()
+        ..addRect(Rect.fromLTWH(w * 0.56, h * 0.54, w * 0.13, h * 0.26));
+      var kaaba = Path.combine(PathOperation.difference, body, band);
+      kaaba = Path.combine(PathOperation.difference, kaaba, door);
+      canvas.drawPath(kaaba, fill);
+    } else if (type == 'islamic_tesbih') {
+      const count = 10;
+      for (int i = 0; i < count; i++) {
+        final angle = (2 * math.pi * i) / count - math.pi / 2;
+        final cx = w * 0.5 + math.cos(angle) * w * 0.29;
+        final cy = h * 0.47 + math.sin(angle) * h * 0.29;
+        canvas.drawCircle(Offset(cx, cy), w * 0.068, fill);
+      }
+      canvas.drawLine(
+          Offset(w * 0.5, h * 0.76), Offset(w * 0.5, h * 0.90), stroke);
+      canvas.drawCircle(Offset(w * 0.5, h * 0.90), w * 0.055, fill);
+    } else if (type == 'islamic_rub_el_hizb') {
+      final rect = Rect.fromCenter(
+          center: Offset.zero, width: w * 0.54, height: h * 0.54);
+      canvas.save();
+      canvas.translate(w * 0.5, h * 0.5);
+      canvas.drawRect(rect, stroke);
+      canvas.rotate(math.pi / 4);
+      canvas.drawRect(rect, stroke);
+      canvas.restore();
+      canvas.drawCircle(Offset(w * 0.5, h * 0.5), w * 0.08, fill);
+    } else if (type == 'islamic_dome') {
+      final dome = Path()
+        ..moveTo(w * 0.14, h * 0.84)
+        ..lineTo(w * 0.14, h * 0.56)
+        ..quadraticBezierTo(w * 0.14, h * 0.30, w * 0.42, h * 0.24)
+        ..quadraticBezierTo(w * 0.70, h * 0.30, w * 0.70, h * 0.56)
+        ..lineTo(w * 0.70, h * 0.84)
+        ..close();
+      canvas.drawPath(dome, fill);
+      canvas.drawRect(
+          Rect.fromLTWH(w * 0.76, h * 0.26, w * 0.10, h * 0.58), fill);
+      canvas.drawLine(
+          Offset(w * 0.42, h * 0.12), Offset(w * 0.42, h * 0.24), stroke);
+      canvas.drawCircle(Offset(w * 0.42, h * 0.12), w * 0.045, fill);
+    } else {
+      // islamic_rahle
+      final book = Path()
+        ..moveTo(w * 0.14, h * 0.24)
+        ..lineTo(w * 0.50, h * 0.38)
+        ..lineTo(w * 0.86, h * 0.24)
+        ..moveTo(w * 0.50, h * 0.38)
+        ..lineTo(w * 0.50, h * 0.56)
+        ..moveTo(w * 0.22, h * 0.84)
+        ..lineTo(w * 0.72, h * 0.50)
+        ..moveTo(w * 0.78, h * 0.84)
+        ..lineTo(w * 0.28, h * 0.50);
+      canvas.drawPath(book, stroke);
+    }
+  }
+
+  void _drawStar(Canvas canvas, Offset center, double r, Paint paint) {
+    final path = Path();
+    for (int i = 0; i < 10; i++) {
+      final rad = i.isEven ? r : r * 0.44;
+      final a = -math.pi / 2 + i * math.pi / 5;
+      final p =
+          Offset(center.dx + math.cos(a) * rad, center.dy + math.sin(a) * rad);
+      if (i == 0) {
+        path.moveTo(p.dx, p.dy);
+      } else {
+        path.lineTo(p.dx, p.dy);
+      }
+    }
+    path.close();
+    canvas.drawPath(path, paint);
+  }
+
+  @override
+  bool shouldRepaint(covariant _IslamicVectorPainter oldDelegate) =>
+      oldDelegate.type != type || oldDelegate.color != color;
+}
+
 class AyarlarScreen extends StatelessWidget {
   final AppSettings settings;
   final Future<void> Function()? onCancelPersistent;
@@ -322,6 +486,46 @@ class AyarlarScreen extends StatelessWidget {
     Color(0xFFF3EFE6),
     Color(0xFFEEF2F6),
   ];
+
+  Future<String?> _pickIconFromFiles(
+      BuildContext context, String menuKey) async {
+    final result = await FilePicker.platform.pickFiles(
+      type: FileType.any,
+      withData: true,
+    );
+    if (result == null || result.files.isEmpty) return null;
+    final picked = result.files.first;
+    final lower = picked.name.toLowerCase();
+    final isImg = lower.endsWith('.png') ||
+        lower.endsWith('.jpg') ||
+        lower.endsWith('.jpeg') ||
+        lower.endsWith('.webp');
+
+    if (!isImg) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+              content: Text('Lütfen PNG, JPG veya WEBP formatında ikon seçin.')),
+        );
+      }
+      return null;
+    }
+
+    List<int>? bytes;
+    if (picked.path != null && File(picked.path!).existsSync()) {
+      bytes = await File(picked.path!).readAsBytes();
+    } else if (picked.bytes != null) {
+      bytes = picked.bytes;
+    }
+    if (bytes == null) return null;
+
+    final dir = await getApplicationDocumentsDirectory();
+    final ext = lower.endsWith('.png') ? 'png' : 'jpg';
+    final dest =
+        '${dir.path}/custom_icon_${menuKey}_${DateTime.now().millisecondsSinceEpoch}.$ext';
+    await File(dest).writeAsBytes(bytes);
+    return 'file:$dest';
+  }
 
   void _openMenuEditor(BuildContext context, String menuKey) {
     final titleCtrl =
@@ -349,39 +553,76 @@ class AyarlarScreen extends StatelessWidget {
                     decoration: const InputDecoration(labelText: 'Menü İsmi'),
                   ),
                   const SizedBox(height: 14),
-                  Text('İkon Seç:',
+                  Text('İslami İkon Seç veya + ile Yükle:',
                       style: settings.getLatinStyle(
                           size: 13, weight: FontWeight.w700)),
                   const SizedBox(height: 8),
                   Wrap(
                     spacing: 8,
                     runSpacing: 8,
-                    children: AppSettings.menuIconOptions.entries.map((e) {
-                      final active = e.key == chosenIcon;
-                      return GestureDetector(
-                        onTap: () => setDialogState(() => chosenIcon = e.key),
+                    children: [
+                      if (chosenIcon.startsWith('file:'))
+                        Container(
+                          width: 44,
+                          height: 44,
+                          padding: const EdgeInsets.all(6),
+                          decoration: BoxDecoration(
+                            color:
+                                settings.primaryColor.withValues(alpha: 0.14),
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(
+                                color: settings.primaryColor, width: 1.5),
+                          ),
+                          child: settings.buildIconByKey(chosenIcon, size: 28),
+                        ),
+                      ...AppSettings.islamicIconKeys.map((key) {
+                        final active = key == chosenIcon;
+                        return GestureDetector(
+                          onTap: () => setDialogState(() => chosenIcon = key),
+                          child: Container(
+                            width: 44,
+                            height: 44,
+                            alignment: Alignment.center,
+                            decoration: BoxDecoration(
+                              color: active
+                                  ? settings.primaryColor
+                                  : settings.primaryColor
+                                      .withValues(alpha: 0.08),
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                            child: settings.buildIconByKey(
+                              key,
+                              color:
+                                  active ? Colors.white : settings.primaryColor,
+                              size: 24,
+                            ),
+                          ),
+                        );
+                      }),
+                      GestureDetector(
+                        onTap: () async {
+                          final customVal =
+                              await _pickIconFromFiles(ctx, menuKey);
+                          if (customVal != null) {
+                            setDialogState(() => chosenIcon = customVal);
+                          }
+                        },
                         child: Container(
                           width: 44,
                           height: 44,
+                          alignment: Alignment.center,
                           decoration: BoxDecoration(
-                            color: active
-                                ? settings.primaryColor
-                                : settings.primaryColor.withValues(alpha: 0.08),
+                            color:
+                                settings.secondaryColor.withValues(alpha: 0.28),
                             borderRadius: BorderRadius.circular(12),
                             border: Border.all(
-                              color: active
-                                  ? settings.primaryColor
-                                  : Colors.transparent,
-                            ),
+                                color: settings.primaryColor, width: 1.2),
                           ),
-                          child: Icon(
-                            e.value,
-                            color:
-                                active ? Colors.white : settings.primaryColor,
-                          ),
+                          child: Icon(Icons.add,
+                              color: settings.primaryColor, size: 26),
                         ),
-                      );
-                    }).toList(),
+                      ),
+                    ],
                   ),
                 ],
               ),
@@ -432,7 +673,6 @@ class AyarlarScreen extends StatelessWidget {
           Expanded(
             child: TabBarView(
               children: [
-                // 1. SEKME: GÖRÜNÜM & DİYANET FONTLARI
                 ListView(
                   padding: const EdgeInsets.all(16),
                   children: [
@@ -661,8 +901,7 @@ class AyarlarScreen extends StatelessWidget {
                         style:
                             s.getLatinStyle(size: 16, weight: FontWeight.w700)),
                     SwitchListTile(
-                      title:
-                          const Text('Kalıcı Bildirim Çubuğu (Sıradaki Vakit)'),
+                      title: const Text('Kalıcı Bildirim Çubuğu (Vakitler)'),
                       value: s.persistentNotification,
                       onChanged: (v) async {
                         s.persistentNotification = v;
@@ -690,8 +929,6 @@ class AyarlarScreen extends StatelessWidget {
                     ),
                   ],
                 ),
-
-                // 2. SEKME: MENÜ İSİMLERİ VE İKONLARI
                 ListView(
                   padding: const EdgeInsets.all(16),
                   children: [
@@ -700,7 +937,7 @@ class AyarlarScreen extends StatelessWidget {
                             s.getLatinStyle(size: 16, weight: FontWeight.w700)),
                     const SizedBox(height: 4),
                     Text(
-                      'Ana sayfadaki bölümlerin isimlerini ve ikonlarını değiştirmek için üzerine dokunun.',
+                      'Düzenlemek için bir bölüme dokunun. İkon listesindeki + butonuyla dosyalarınızdan özel ikon yükleyebilirsiniz.',
                       style:
                           s.getLatinStyle(size: 12.5, color: s.textSecondary),
                     ),
@@ -716,8 +953,8 @@ class AyarlarScreen extends StatelessWidget {
                               color: s.primaryColor.withValues(alpha: 0.1),
                               borderRadius: BorderRadius.circular(12),
                             ),
-                            child:
-                                Icon(s.getMenuIcon(key), color: s.primaryColor),
+                            child: s.buildMenuIcon(key,
+                                color: s.primaryColor, size: 24),
                           ),
                           title: Text(
                             s.getMenuTitle(key),
