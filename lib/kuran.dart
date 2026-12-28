@@ -3,9 +3,9 @@ import 'dart:convert';
 import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
+import 'ayarlar.dart';
 import 'kuran_veri.dart';
 
 class _KuranAyet {
@@ -29,7 +29,8 @@ class _KuranAyet {
 }
 
 class KuranScreen extends StatefulWidget {
-  const KuranScreen({super.key});
+  final AppSettings settings;
+  const KuranScreen({super.key, required this.settings});
 
   @override
   State<KuranScreen> createState() => _KuranScreenState();
@@ -41,8 +42,8 @@ class _KuranScreenState extends State<KuranScreen> {
 
   late PageController _pageCtrl;
   int _currentPage = 1;
-  bool _isDinamik = false; // false: Mushaf, true: Dinamik
-  String _zemin = 'kagit'; // kagit, beyaz, turkuaz, bordo
+  bool _isDinamik = false;
+  String _zemin = 'kagit';
   bool _otoHatim = false;
   bool _secdeIkaz = true;
   bool _ekranAcik = true;
@@ -62,6 +63,8 @@ class _KuranScreenState extends State<KuranScreen> {
   List<int> _bookmarks = [];
   Set<int> _hatimPages = {};
   bool _downloadingJuz = false;
+
+  AppSettings get _s => widget.settings;
 
   @override
   void initState() {
@@ -221,7 +224,6 @@ class _KuranScreenState extends State<KuranScreen> {
           var text = (a['text'] ?? '').toString().trim();
           final noInSurah = (a['numberInSurah'] as int?) ?? 1;
 
-          // Sûre başındaki ekstra besmele tekrarını temizle (Fatiha hariç)
           if (noInSurah == 1 && sNo != 1 && sNo != 9) {
             const bsm1 = 'بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ';
             const bsm2 = 'بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ';
@@ -381,7 +383,8 @@ class _KuranScreenState extends State<KuranScreen> {
         });
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
-            content: Text('Ses oynatılamadı. İnternet bağlantınızı kontrol edin.'),
+            content:
+                Text('Ses oynatılamadı. İnternet bağlantınızı kontrol edin.'),
           ),
         );
       }
@@ -466,9 +469,9 @@ class _KuranScreenState extends State<KuranScreen> {
                 children: [
                   Text(
                     'Hafız Seç',
-                    style: GoogleFonts.inter(
-                      fontSize: 22,
-                      fontWeight: FontWeight.w800,
+                    style: _s.getLatinStyle(
+                      size: 22,
+                      weight: FontWeight.w800,
                       color: _textColor,
                     ),
                   ),
@@ -512,16 +515,16 @@ class _KuranScreenState extends State<KuranScreen> {
                     ),
                     title: Text(
                       h.ad,
-                      style: GoogleFonts.inter(
-                        fontSize: 17,
-                        fontWeight: FontWeight.w700,
+                      style: _s.getLatinStyle(
+                        size: 16.5,
+                        weight: FontWeight.w700,
                         color: selected ? _accentColor : _textColor,
                       ),
                     ),
                     subtitle: Text(
                       h.altBilgi,
-                      style: GoogleFonts.inter(
-                        fontSize: 13.5,
+                      style: _s.getLatinStyle(
+                        size: 13,
                         color: const Color(0xFF6B6257),
                       ),
                     ),
@@ -550,7 +553,6 @@ class _KuranScreenState extends State<KuranScreen> {
           final currentCuz = _cuzForPage(_currentPage).no;
           final currentSure = _sureForPage(_currentPage).no;
 
-          // Sayfa numarası veya sure:ayet girişi kontrolü
           final pageDirect = int.tryParse(q);
           final colonMatch = RegExp(r'^(\d+):(\d+)$').firstMatch(q);
 
@@ -574,9 +576,9 @@ class _KuranScreenState extends State<KuranScreen> {
                     children: [
                       Text(
                         'Fihrist',
-                        style: GoogleFonts.lora(
-                          fontSize: 28,
-                          fontWeight: FontWeight.w700,
+                        style: _s.getLatinStyle(
+                          size: 26,
+                          weight: FontWeight.w700,
                           color: _textColor,
                         ),
                       ),
@@ -620,9 +622,8 @@ class _KuranScreenState extends State<KuranScreen> {
                           borderRadius: BorderRadius.circular(14)),
                       leading: Icon(Icons.menu_book, color: _accentColor),
                       title: Text('Sayfa $pageDirect sayfasına git',
-                          style: GoogleFonts.inter(
-                              fontWeight: FontWeight.w700,
-                              color: _accentColor)),
+                          style: _s.getLatinStyle(
+                              weight: FontWeight.w700, color: _accentColor)),
                       onTap: () {
                         Navigator.pop(ctx);
                         _goToPage(pageDirect);
@@ -643,8 +644,8 @@ class _KuranScreenState extends State<KuranScreen> {
                           leading: Icon(Icons.bookmark, color: _accentColor),
                           title: Text(
                               '${s.ad} Sûresi (Sayfa ${s.baslangicSayfa})',
-                              style: GoogleFonts.inter(
-                                  fontWeight: FontWeight.w700,
+                              style: _s.getLatinStyle(
+                                  weight: FontWeight.w700,
                                   color: _accentColor)),
                           onTap: () {
                             Navigator.pop(ctx);
@@ -664,8 +665,8 @@ class _KuranScreenState extends State<KuranScreen> {
                               .where((s) =>
                                   s.ad.toLowerCase().contains(q) ||
                                   '${s.no}'.contains(q))
-                              .map((s) => _fihristSureRow(
-                                  s, s.no == currentSure, () {
+                              .map((s) =>
+                                  _fihristSureRow(s, s.no == currentSure, () {
                                     Navigator.pop(ctx);
                                     _goToPage(s.baslangicSayfa);
                                   }))
@@ -701,10 +702,9 @@ class _KuranScreenState extends State<KuranScreen> {
                                       children: [
                                         Text(
                                           '${c.no}. CÜZ',
-                                          style: GoogleFonts.inter(
-                                            fontSize: 12.5,
-                                            letterSpacing: 0.8,
-                                            fontWeight: FontWeight.w800,
+                                          style: _s.getLatinStyle(
+                                            size: 12.5,
+                                            weight: FontWeight.w800,
                                             color: isCurrentCuz
                                                 ? _accentColor
                                                 : const Color(0xFF6B6257),
@@ -720,8 +720,8 @@ class _KuranScreenState extends State<KuranScreen> {
                                         const SizedBox(width: 10),
                                         Text(
                                           'Sayfa ${c.baslangicSayfa}',
-                                          style: GoogleFonts.inter(
-                                            fontSize: 12.5,
+                                          style: _s.getLatinStyle(
+                                            size: 12.5,
                                             color: const Color(0xFF6B6257),
                                           ),
                                         ),
@@ -740,8 +740,8 @@ class _KuranScreenState extends State<KuranScreen> {
                                           left: 16, bottom: 10),
                                       child: Text(
                                         '↪  ${c.aciklama}',
-                                        style: GoogleFonts.inter(
-                                          fontSize: 14,
+                                        style: _s.getLatinStyle(
+                                          size: 14,
                                           color: const Color(0xFF6B6257),
                                         ),
                                       ),
@@ -783,9 +783,9 @@ class _KuranScreenState extends State<KuranScreen> {
               width: 34,
               child: Text(
                 '${s.no}',
-                style: GoogleFonts.inter(
-                  fontSize: 14,
-                  fontWeight: FontWeight.w700,
+                style: _s.getLatinStyle(
+                  size: 14,
+                  weight: FontWeight.w700,
                   color: active ? _accentColor : const Color(0xFF7B7266),
                 ),
               ),
@@ -796,16 +796,16 @@ class _KuranScreenState extends State<KuranScreen> {
                 children: [
                   Text(
                     s.ad,
-                    style: GoogleFonts.inter(
-                      fontSize: 17,
-                      fontWeight: FontWeight.w700,
+                    style: _s.getLatinStyle(
+                      size: 16.5,
+                      weight: FontWeight.w700,
                       color: active ? _accentColor : _textColor,
                     ),
                   ),
                   Text(
                     '${s.tur} • ${s.ayetSayisi} âyet',
-                    style: GoogleFonts.inter(
-                      fontSize: 12.5,
+                    style: _s.getLatinStyle(
+                      size: 12.5,
                       color: const Color(0xFF6B6257),
                     ),
                   ),
@@ -814,8 +814,9 @@ class _KuranScreenState extends State<KuranScreen> {
             ),
             Text(
               s.arapca,
-              style: GoogleFonts.scheherazadeNew(
-                fontSize: 22,
+              style: _s.getArabicStyle(
+                size: 22,
+                height: 1.4,
                 color: const Color(0xFF5D544A),
               ),
             ),
@@ -825,8 +826,8 @@ class _KuranScreenState extends State<KuranScreen> {
               child: Text(
                 '${s.baslangicSayfa}',
                 textAlign: TextAlign.right,
-                style: GoogleFonts.inter(
-                  fontSize: 13.5,
+                style: _s.getLatinStyle(
+                  size: 13.5,
                   color: const Color(0xFF7B7266),
                 ),
               ),
@@ -860,7 +861,9 @@ class _KuranScreenState extends State<KuranScreen> {
     if (mounted) {
       setState(() => _downloadingJuz = false);
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('${cuz.no}. Cüz indirildi! İnternetsiz okuyabilirsiniz.')),
+        SnackBar(
+            content:
+                Text('${cuz.no}. Cüz indirildi! İnternetsiz okuyabilirsiniz.')),
       );
     }
   }
@@ -872,7 +875,7 @@ class _KuranScreenState extends State<KuranScreen> {
         backgroundColor: _bgColor,
         title: Text(
           'Kur\'an-ı Kerim Okuma Duâsı',
-          style: GoogleFonts.lora(fontWeight: FontWeight.w700),
+          style: _s.getLatinStyle(size: 18, weight: FontWeight.w700),
         ),
         content: SingleChildScrollView(
           child: Text(
@@ -881,7 +884,7 @@ class _KuranScreenState extends State<KuranScreen> {
             'Allâhümme bil-hakkı enzeltehû ve bil-hakkı nezel. Allâhümme azzim rağbetî fîhi vec’alhu nûran libasarî ve şifâen lisadrî..."\n\n'
             'Hatim / Okuma Bitirince:\n'
             '"Sadakallâhül-azîm. Allâhümme’rhamnî bil-Kur’ân vec’alhü lî imâmen ve nûran ve hüden ve rahmeh."',
-            style: GoogleFonts.inter(fontSize: 14, height: 1.55),
+            style: _s.getLatinStyle(size: 14, height: 1.55),
           ),
         ),
         actions: [
@@ -933,9 +936,9 @@ class _KuranScreenState extends State<KuranScreen> {
                   children: [
                     Text(
                       'Okuma ayarları',
-                      style: GoogleFonts.lora(
-                        fontSize: 25,
-                        fontWeight: FontWeight.w700,
+                      style: _s.getLatinStyle(
+                        size: 23,
+                        weight: FontWeight.w700,
                         color: _textColor,
                       ),
                     ),
@@ -993,7 +996,7 @@ class _KuranScreenState extends State<KuranScreen> {
                 Row(
                   children: [
                     Text('Yazı Boyutu',
-                        style: GoogleFonts.inter(fontWeight: FontWeight.w700)),
+                        style: _s.getLatinStyle(weight: FontWeight.w700)),
                     Expanded(
                       child: Slider(
                         min: 18,
@@ -1004,17 +1007,17 @@ class _KuranScreenState extends State<KuranScreen> {
                       ),
                     ),
                     Text('${_arabicSize.round()}',
-                        style: GoogleFonts.inter(fontWeight: FontWeight.w700)),
+                        style: _s.getLatinStyle(weight: FontWeight.w700)),
                   ],
                 ),
                 SwitchListTile(
                   contentPadding: EdgeInsets.zero,
                   title: Text('Otomatik hatime işle',
-                      style: GoogleFonts.inter(
-                          fontSize: 16, fontWeight: FontWeight.w700)),
+                      style: _s.getLatinStyle(
+                          size: 15.5, weight: FontWeight.w700)),
                   subtitle: Text('Okunan sayfa kendiliğinden işlenir',
-                      style: GoogleFonts.inter(
-                          fontSize: 12.5, color: const Color(0xFF6B6257))),
+                      style: _s.getLatinStyle(
+                          size: 12.5, color: const Color(0xFF6B6257))),
                   activeThumbColor: Colors.white,
                   activeTrackColor: _accentColor,
                   value: _otoHatim,
@@ -1023,11 +1026,11 @@ class _KuranScreenState extends State<KuranScreen> {
                 SwitchListTile(
                   contentPadding: EdgeInsets.zero,
                   title: Text('Secde âyeti ikazı',
-                      style: GoogleFonts.inter(
-                          fontSize: 16, fontWeight: FontWeight.w700)),
+                      style: _s.getLatinStyle(
+                          size: 15.5, weight: FontWeight.w700)),
                   subtitle: Text('Okurken kısa hatırlatma',
-                      style: GoogleFonts.inter(
-                          fontSize: 12.5, color: const Color(0xFF6B6257))),
+                      style: _s.getLatinStyle(
+                          size: 12.5, color: const Color(0xFF6B6257))),
                   activeThumbColor: Colors.white,
                   activeTrackColor: _accentColor,
                   value: _secdeIkaz,
@@ -1036,8 +1039,8 @@ class _KuranScreenState extends State<KuranScreen> {
                 SwitchListTile(
                   contentPadding: EdgeInsets.zero,
                   title: Text('Ekran açık kalsın',
-                      style: GoogleFonts.inter(
-                          fontSize: 16, fontWeight: FontWeight.w700)),
+                      style: _s.getLatinStyle(
+                          size: 15.5, weight: FontWeight.w700)),
                   activeThumbColor: Colors.white,
                   activeTrackColor: _accentColor,
                   value: _ekranAcik,
@@ -1097,9 +1100,9 @@ class _KuranScreenState extends State<KuranScreen> {
           const SizedBox(height: 6),
           Text(
             label,
-            style: GoogleFonts.inter(
-              fontSize: 13,
-              fontWeight: active ? FontWeight.w700 : FontWeight.w500,
+            style: _s.getLatinStyle(
+              size: 13,
+              weight: active ? FontWeight.w700 : FontWeight.w500,
               color: _textColor,
             ),
           ),
@@ -1136,16 +1139,16 @@ class _KuranScreenState extends State<KuranScreen> {
               children: [
                 Text(
                   title,
-                  style: GoogleFonts.inter(
-                    fontSize: 15,
-                    fontWeight: FontWeight.w700,
+                  style: _s.getLatinStyle(
+                    size: 15,
+                    weight: FontWeight.w700,
                     color: active ? _accentColor : _textColor,
                   ),
                 ),
                 Text(
                   sub,
-                  style: GoogleFonts.inter(
-                    fontSize: 12,
+                  style: _s.getLatinStyle(
+                    size: 12,
                     color: const Color(0xFF6B6257),
                   ),
                 ),
@@ -1176,7 +1179,7 @@ class _KuranScreenState extends State<KuranScreen> {
             child: Icon(icon, color: _textColor),
           ),
           const SizedBox(height: 6),
-          Text(label, style: GoogleFonts.inter(fontSize: 13)),
+          Text(label, style: _s.getLatinStyle(size: 13)),
         ],
       ),
     );
@@ -1197,9 +1200,9 @@ class _KuranScreenState extends State<KuranScreen> {
           children: [
             Text(
               '${a.surahName} Sûresi • ${a.noInSurah}. Âyet',
-              style: GoogleFonts.inter(
-                fontSize: 15,
-                fontWeight: FontWeight.w700,
+              style: _s.getLatinStyle(
+                size: 15,
+                weight: FontWeight.w700,
                 color: _accentColor,
               ),
             ),
@@ -1208,14 +1211,14 @@ class _KuranScreenState extends State<KuranScreen> {
               a.arabic,
               textAlign: TextAlign.right,
               textDirection: TextDirection.rtl,
-              style: GoogleFonts.amiriQuran(fontSize: 23, color: _textColor),
+              style: _s.getArabicStyle(size: 23, color: _textColor),
             ),
             if (a.turkish.isNotEmpty) ...[
               const SizedBox(height: 12),
               Text(
                 a.turkish,
-                style: GoogleFonts.inter(
-                    fontSize: 14.5, height: 1.5, color: _textColor),
+                style:
+                    _s.getLatinStyle(size: 14.5, height: 1.5, color: _textColor),
               ),
             ],
             const SizedBox(height: 16),
@@ -1261,9 +1264,9 @@ class _KuranScreenState extends State<KuranScreen> {
                 children: [
                   Text(
                     '${a.surahName} Sûresi',
-                    style: GoogleFonts.lora(
-                      fontSize: 15,
-                      fontWeight: FontWeight.w700,
+                    style: _s.getLatinStyle(
+                      size: 15,
+                      weight: FontWeight.w700,
                       color: _accentColor,
                     ),
                   ),
@@ -1271,8 +1274,8 @@ class _KuranScreenState extends State<KuranScreen> {
                     Text(
                       'بِسْمِ اللّٰهِ الرَّحْمٰنِ الرَّحِيمِ',
                       textDirection: TextDirection.rtl,
-                      style: GoogleFonts.amiriQuran(
-                        fontSize: _arabicSize - 2,
+                      style: _s.getArabicStyle(
+                        size: _arabicSize - 2,
                         color: _textColor,
                       ),
                     ),
@@ -1288,8 +1291,8 @@ class _KuranScreenState extends State<KuranScreen> {
           text: '${a.arabic} ',
           recognizer: TapGestureRecognizer()
             ..onTap = () => _showAyahMealDialog(a),
-          style: GoogleFonts.amiriQuran(
-            fontSize: _arabicSize,
+          style: _s.getArabicStyle(
+            size: _arabicSize,
             height: 2.05,
             color: _textColor,
             backgroundColor: isHighlighted
@@ -1314,9 +1317,9 @@ class _KuranScreenState extends State<KuranScreen> {
               ),
               child: Text(
                 _toArabicDigits(a.noInSurah),
-                style: GoogleFonts.inter(
-                  fontSize: 11,
-                  fontWeight: FontWeight.w700,
+                style: _s.getLatinStyle(
+                  size: 11,
+                  weight: FontWeight.w700,
                   color: Colors.white,
                 ),
               ),
@@ -1341,9 +1344,9 @@ class _KuranScreenState extends State<KuranScreen> {
               ),
               child: Text(
                 'Bu sayfada Secde Âyeti bulunmaktadır',
-                style: GoogleFonts.inter(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w700,
+                style: _s.getLatinStyle(
+                  size: 12,
+                  weight: FontWeight.w700,
                   color: _accentColor,
                 ),
               ),
@@ -1387,9 +1390,9 @@ class _KuranScreenState extends State<KuranScreen> {
                 children: [
                   Text(
                     '${a.surahName} • ${a.noInSurah}',
-                    style: GoogleFonts.inter(
-                      fontSize: 12.5,
-                      fontWeight: FontWeight.w700,
+                    style: _s.getLatinStyle(
+                      size: 12.5,
+                      weight: FontWeight.w700,
                       color: _accentColor,
                     ),
                   ),
@@ -1412,8 +1415,8 @@ class _KuranScreenState extends State<KuranScreen> {
                 a.arabic,
                 textAlign: TextAlign.right,
                 textDirection: TextDirection.rtl,
-                style: GoogleFonts.amiriQuran(
-                  fontSize: _arabicSize,
+                style: _s.getArabicStyle(
+                  size: _arabicSize,
                   height: 1.9,
                   color: _textColor,
                 ),
@@ -1422,8 +1425,8 @@ class _KuranScreenState extends State<KuranScreen> {
                 const SizedBox(height: 8),
                 Text(
                   a.turkish,
-                  style: GoogleFonts.inter(
-                    fontSize: 14.5,
+                  style: _s.getLatinStyle(
+                    size: 14.5,
                     height: 1.5,
                     color: const Color(0xFF4F473E),
                   ),
@@ -1448,7 +1451,6 @@ class _KuranScreenState extends State<KuranScreen> {
       body: SafeArea(
         child: Column(
           children: [
-            // ÜST BAŞLIK
             Padding(
               padding: const EdgeInsets.fromLTRB(6, 6, 8, 4),
               child: Row(
@@ -1468,16 +1470,16 @@ class _KuranScreenState extends State<KuranScreen> {
                           '${sure.ad} Sûresi',
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: GoogleFonts.lora(
-                            fontSize: 18,
-                            fontWeight: FontWeight.w700,
+                          style: _s.getLatinStyle(
+                            size: 17.5,
+                            weight: FontWeight.w700,
                             color: _textColor,
                           ),
                         ),
                         Text(
                           'Cüz ${cuz.no} • Sayfa $_currentPage',
-                          style: GoogleFonts.inter(
-                            fontSize: 12.5,
+                          style: _s.getLatinStyle(
+                            size: 12.5,
                             color: const Color(0xFF6B6257),
                           ),
                         ),
@@ -1543,8 +1545,6 @@ class _KuranScreenState extends State<KuranScreen> {
                 ],
               ),
             ),
-
-            // MUSHAF / DİNAMİK SAYFA GÖVDESİ
             Expanded(
               child: PageView.builder(
                 controller: _pageCtrl,
@@ -1565,8 +1565,6 @@ class _KuranScreenState extends State<KuranScreen> {
                 },
               ),
             ),
-
-            // OYNATICI ÇUBUĞU (AKTİFSE)
             if (_isPlaying)
               Container(
                 margin: const EdgeInsets.fromLTRB(14, 0, 14, 6),
@@ -1596,8 +1594,8 @@ class _KuranScreenState extends State<KuranScreen> {
                             .ad,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: GoogleFonts.inter(
-                            fontSize: 13, fontWeight: FontWeight.w700),
+                        style: _s.getLatinStyle(
+                            size: 13, weight: FontWeight.w700),
                       ),
                     ),
                     IconButton(
@@ -1616,8 +1614,6 @@ class _KuranScreenState extends State<KuranScreen> {
                   ],
                 ),
               ),
-
-            // SAYFA KAYDIRMA ÇUBUĞU
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 16),
               child: Row(
@@ -1642,8 +1638,6 @@ class _KuranScreenState extends State<KuranScreen> {
                 ],
               ),
             ),
-
-            // ALT MENÜ (FİHRİST / DİNLE / YER İMİ / HATİME İŞLE)
             Padding(
               padding: const EdgeInsets.fromLTRB(8, 0, 8, 10),
               child: Row(
@@ -1691,9 +1685,9 @@ class _KuranScreenState extends State<KuranScreen> {
             const SizedBox(height: 3),
             Text(
               label,
-              style: GoogleFonts.inter(
-                fontSize: 12,
-                fontWeight: active ? FontWeight.w700 : FontWeight.w500,
+              style: _s.getLatinStyle(
+                size: 12,
+                weight: active ? FontWeight.w700 : FontWeight.w500,
                 color: active ? _accentColor : const Color(0xFF4F473E),
               ),
             ),
