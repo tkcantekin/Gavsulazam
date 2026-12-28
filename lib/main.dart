@@ -16,6 +16,8 @@ import 'icerikler.dart';
 import 'okuyucu.dart';
 import 'kutuphane.dart';
 import 'kuran.dart';
+import 'esma_veri.dart';
+import 'esma.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -1172,6 +1174,62 @@ class _HomeScreenState extends State<HomeScreen> {
               icon: Icons.note_add_rounded,
               title: 'Kendin Ekle',
               onTap: () => widget.onNavigate(4),
+            ),
+          ],
+        ),
+        const SizedBox(height: 10),
+
+        // ESMAÜL HÜSNA & 1001 ESMA KARTLARI (SOL VE SAĞ)
+        Row(
+          children: [
+            Expanded(
+              child: SizedBox(
+                height: 112,
+                child: _moduleCard(
+                  s: s,
+                  icon: Icons.stars_rounded,
+                  title: 'Esmaül Hüsna',
+                  onTap: () {
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) => EsmaListeEkrani(
+                          baslik: 'Esmâ\'ül Hüsna',
+                          items: esmaulHusnaListesi,
+                          storageKey: 'esma_husna_bookmark',
+                          yanYanaDuzen: true,
+                          accentColor: s.primaryColor,
+                        ),
+                      ),
+                    );
+                  },
+                ),
+              ),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: SizedBox(
+                height: 112,
+                child: _moduleCard(
+                  s: s,
+                  icon: Icons.format_list_numbered_rounded,
+                  title: '1001 Esma',
+                  onTap: () {
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) => EsmaListeEkrani(
+                          baslik: '1001 Esmâ Listesi',
+                          items: esma1001Listesi,
+                          storageKey: 'esma_1001_bookmark',
+                          yanYanaDuzen: false,
+                          accentColor: s.primaryColor,
+                        ),
+                      ),
+                    );
+                  },
+                ),
+              ),
             ),
           ],
         ),
