@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:geolocator/geolocator.dart';
@@ -43,6 +44,8 @@ const List<String> turkiye81Il = [
 
 // ==================== KALICI BİLDİRİM ====================
 class NotificationHelper {
+  static const MethodChannel _nativeNotif =
+      MethodChannel('risalet/prayer_notif');
   static final FlutterLocalNotificationsPlugin _plugin =
       FlutterLocalNotificationsPlugin();
 
@@ -53,47 +56,46 @@ class NotificationHelper {
     );
   }
 
+  static String _dativePrayer(String name) {
+    switch (name) {
+      case 'İmsak':
+        return 'İmsağa';
+      case 'Öğle':
+        return 'Öğleye';
+      case 'İkindi':
+        return 'İkindiye';
+      case 'Akşam':
+        return 'Akşama';
+      case 'Yatsı':
+        return 'Yatsıya';
+      default:
+        return name;
+    }
+  }
+
   static Future<void> showPersistentPrayerNotification({
+    required String location,
     required String nextPrayerName,
-    required String remainingHhMm,
+    required String nextPrayerTime,
+    required int remainingMs,
     required Map<String, String> times,
   }) async {
-    String t(String key) => times[key] ?? '--:--';
-    final line1 =
-        'İmsak&nbsp;Güneş&nbsp;Öğle&nbsp;&nbsp;İkindi&nbsp;Akşam&nbsp;Yatsı';
-    final line2 =
-        '${t('İmsak')}&nbsp;${t('Güneş')}&nbsp;${t('Öğle')}&nbsp;${t('İkindi')}&nbsp;&nbsp;${t('Akşam')}&nbsp;${t('Yatsı')}';
-    final htmlBody = '<small><tt>$line1<br>$line2</tt></small>';
-    final titleText = '$nextPrayerName $remainingHhMm';
-
-    final androidDetails = AndroidNotificationDetails(
-      'risalet_persistent_prayer_v3',
-      'Risalet Namaz Vakitleri',
-      channelDescription: 'Tüm vakitler ve sıradaki vakte kalan süre',
-      importance: Importance.low,
-      priority: Priority.low,
-      ongoing: true,
-      autoCancel: false,
-      onlyAlertOnce: true,
-      showWhen: false,
-      usesChronometer: false,
-      styleInformation: BigTextStyleInformation(
-        htmlBody,
-        htmlFormatBigText: true,
-        htmlFormatContent: true,
-        contentTitle: titleText,
-      ),
-    );
-
-    await _plugin.show(
-      id: 1001,
-      title: titleText,
-      body: htmlBody,
-      notificationDetails: NotificationDetails(android: androidDetails),
-    );
+    try {
+      await _nativeNotif.invokeMethod('showPrayerNotif', {
+        'location': location,
+        'nextLabel': _dativePrayer(nextPrayerName),
+        'nextName': nextPrayerName,
+        'nextTime': nextPrayerTime,
+        'remainingMs': remainingMs,
+        'times': times,
+      });
+    } catch (_) {}
   }
 
   static Future<void> cancelPersistent() async {
+    try {
+      await _nativeNotif.invokeMethod('cancelPrayerNotif');
+    } catch (_) {}
     await _plugin.cancel(id: 1001);
   }
 }
@@ -476,9 +478,14 @@ class _HomeScreenState extends State<HomeScreen> {
     if (widget.settings.persistentNotification &&
         (forceNotif || now.minute != _lastNotifiedMinute)) {
       _lastNotifiedMinute = now.minute;
+      final locShort = widget.settings.selectedDistrict.isNotEmpty
+          ? widget.settings.selectedDistrict
+          : widget.settings.selectedCity;
       NotificationHelper.showPersistentPrayerNotification(
+        location: locShort,
         nextPrayerName: nextName,
-        remainingHhMm: '$h:$m',
+        nextPrayerTime: _times[nextName] ?? '',
+        remainingMs: diff.inMilliseconds,
         times: _times,
       );
     }
