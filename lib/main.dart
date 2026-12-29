@@ -143,14 +143,6 @@ class _RisaletAppState extends State<RisaletApp> {
 }
 
 // ==================== ORTAK KABUK ====================
-class RisaletShell extends StatefulWidget {
-  final AppSettings settings;
-  const RisaletShell({super.key, required this.settings});
-
-  @override
-  State<RisaletShell> createState() => _RisaletShellState();
-}
-
 class _RisaletShellState extends State<RisaletShell> {
   int _currentIndex = 0;
   final List<int> _history = [0];
@@ -200,7 +192,7 @@ class _RisaletShellState extends State<RisaletShell> {
       ),
       SafeArea(
         bottom: false,
-        child: KutuphaneScreen(onGoHome: _goHome),
+        child: KutuphaneScreen(settings: s, onGoHome: _goHome),
       ),
     ];
 
@@ -213,12 +205,8 @@ class _RisaletShellState extends State<RisaletShell> {
       },
       child: Container(
         decoration: BoxDecoration(
-          color: _currentIndex == 6
-              ? const Color(0xFFF3ECE0)
-              : s.backgroundColor,
-          image: _currentIndex != 6 &&
-                  s.bgImagePath != null &&
-                  File(s.bgImagePath!).existsSync()
+          color: s.backgroundColor,
+          image: s.bgImagePath != null && File(s.bgImagePath!).existsSync()
               ? DecorationImage(
                   image: FileImage(File(s.bgImagePath!)),
                   fit: BoxFit.cover,
@@ -272,11 +260,8 @@ class _RisaletShellState extends State<RisaletShell> {
                 ),
           body: pages[_currentIndex],
           bottomNavigationBar: NavigationBar(
-            backgroundColor:
-                _currentIndex == 6 ? const Color(0xFFFBF7EE) : s.cardColor,
-            indicatorColor: _currentIndex == 6
-                ? const Color(0xFF1F4E37).withValues(alpha: 0.15)
-                : s.secondaryColor.withValues(alpha: 0.28),
+            backgroundColor: s.cardColor,
+            indicatorColor: s.secondaryColor.withValues(alpha: 0.28),
             selectedIndex: _currentIndex == 6 ? 1 : 0,
             onDestinationSelected: (idx) {
               if (idx == 0) {
@@ -295,12 +280,8 @@ class _RisaletShellState extends State<RisaletShell> {
               NavigationDestination(
                 icon:
                     Icon(Icons.local_library_outlined, color: s.textSecondary),
-                selectedIcon: Icon(
-                  Icons.local_library_rounded,
-                  color: _currentIndex == 6
-                      ? const Color(0xFF1F4E37)
-                      : s.primaryColor,
-                ),
+                selectedIcon:
+                    Icon(Icons.local_library_rounded, color: s.primaryColor),
                 label: 'Kütüphane',
               ),
             ],
