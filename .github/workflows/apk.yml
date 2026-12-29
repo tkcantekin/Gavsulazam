@@ -149,12 +149,12 @@ jobs:
                   android:layout_width="match_parent"
                   android:layout_height="wrap_content"
                   android:orientation="horizontal">
-                  <TextView android:id="@+id/lbl_imsak" style="@android:style/TextAppearance.Material.Notification.Info" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:gravity="center" android:singleLine="true" android:textSize="10.5sp" android:text="İmsak" />
-                  <TextView android:id="@+id/lbl_gunes" style="@android:style/TextAppearance.Material.Notification.Info" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:gravity="center" android:singleLine="true" android:textSize="10.5sp" android:text="Güneş" />
-                  <TextView android:id="@+id/lbl_ogle" style="@android:style/TextAppearance.Material.Notification.Info" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:gravity="center" android:singleLine="true" android:textSize="10.5sp" android:text="Öğle" />
-                  <TextView android:id="@+id/lbl_ikindi" style="@android:style/TextAppearance.Material.Notification.Info" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:gravity="center" android:singleLine="true" android:textSize="10.5sp" android:text="İkindi" />
-                  <TextView android:id="@+id/lbl_aksam" style="@android:style/TextAppearance.Material.Notification.Info" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:gravity="center" android:singleLine="true" android:textSize="10.5sp" android:text="Akşam" />
-                  <TextView android:id="@+id/lbl_yatsi" style="@android:style/TextAppearance.Material.Notification.Info" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:gravity="center" android:singleLine="true" android:textSize="10.5sp" android:text="Yatsı" />
+                  <TextView android:id="@+id/lbl_imsak" style="@android:style/TextAppearance.Material.Notification.Info" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:gravity="center" android:singleLine="true" android:ellipsize="none" android:textSize="10sp" android:text="İmsak" />
+                  <TextView android:id="@+id/lbl_gunes" style="@android:style/TextAppearance.Material.Notification.Info" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:gravity="center" android:singleLine="true" android:ellipsize="none" android:textSize="10sp" android:text="Güneş" />
+                  <TextView android:id="@+id/lbl_ogle" style="@android:style/TextAppearance.Material.Notification.Info" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:gravity="center" android:singleLine="true" android:ellipsize="none" android:textSize="10sp" android:text="Öğle" />
+                  <TextView android:id="@+id/lbl_ikindi" style="@android:style/TextAppearance.Material.Notification.Info" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:gravity="center" android:singleLine="true" android:ellipsize="none" android:textSize="10sp" android:text="İkindi" />
+                  <TextView android:id="@+id/lbl_aksam" style="@android:style/TextAppearance.Material.Notification.Info" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:gravity="center" android:singleLine="true" android:ellipsize="none" android:textSize="10sp" android:text="Akşam" />
+                  <TextView android:id="@+id/lbl_yatsi" style="@android:style/TextAppearance.Material.Notification.Info" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:gravity="center" android:singleLine="true" android:ellipsize="none" android:textSize="10sp" android:text="Yatsı" />
               </LinearLayout>
 
               <LinearLayout
@@ -162,12 +162,12 @@ jobs:
                   android:layout_height="wrap_content"
                   android:orientation="horizontal"
                   android:paddingTop="1dp">
-                  <TextView android:id="@+id/val_imsak" style="@android:style/TextAppearance.Material.Notification.Info" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:gravity="center" android:singleLine="true" android:textSize="11sp" android:textStyle="bold" />
-                  <TextView android:id="@+id/val_gunes" style="@android:style/TextAppearance.Material.Notification.Info" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:gravity="center" android:singleLine="true" android:textSize="11sp" android:textStyle="bold" />
-                  <TextView android:id="@+id/val_ogle" style="@android:style/TextAppearance.Material.Notification.Info" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:gravity="center" android:singleLine="true" android:textSize="11sp" android:textStyle="bold" />
-                  <TextView android:id="@+id/val_ikindi" style="@android:style/TextAppearance.Material.Notification.Info" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:gravity="center" android:singleLine="true" android:textSize="11sp" android:textStyle="bold" />
-                  <TextView android:id="@+id/val_aksam" style="@android:style/TextAppearance.Material.Notification.Info" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:gravity="center" android:singleLine="true" android:textSize="11sp" android:textStyle="bold" />
-                  <TextView android:id="@+id/val_yatsi" style="@android:style/TextAppearance.Material.Notification.Info" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:gravity="center" android:singleLine="true" android:textSize="11sp" android:textStyle="bold" />
+                  <TextView android:id="@+id/val_imsak" style="@android:style/TextAppearance.Material.Notification.Info" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:gravity="center" android:singleLine="true" android:ellipsize="none" android:textSize="10.5sp" android:textStyle="bold" />
+                  <TextView android:id="@+id/val_gunes" style="@android:style/TextAppearance.Material.Notification.Info" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:gravity="center" android:singleLine="true" android:ellipsize="none" android:textSize="10.5sp" android:textStyle="bold" />
+                  <TextView android:id="@+id/val_ogle" style="@android:style/TextAppearance.Material.Notification.Info" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:gravity="center" android:singleLine="true" android:ellipsize="none" android:textSize="10.5sp" android:textStyle="bold" />
+                  <TextView android:id="@+id/val_ikindi" style="@android:style/TextAppearance.Material.Notification.Info" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:gravity="center" android:singleLine="true" android:ellipsize="none" android:textSize="10.5sp" android:textStyle="bold" />
+                  <TextView android:id="@+id/val_aksam" style="@android:style/TextAppearance.Material.Notification.Info" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:gravity="center" android:singleLine="true" android:ellipsize="none" android:textSize="10.5sp" android:textStyle="bold" />
+                  <TextView android:id="@+id/val_yatsi" style="@android:style/TextAppearance.Material.Notification.Info" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:gravity="center" android:singleLine="true" android:ellipsize="none" android:textSize="10.5sp" android:textStyle="bold" />
               </LinearLayout>
           </LinearLayout>
           ''', encoding="utf-8")
@@ -182,6 +182,7 @@ jobs:
                       break
               kt_path.write_text(f'''{pkg_line}
 
+          import android.app.Notification
           import android.app.NotificationChannel
           import android.app.NotificationManager
           import android.app.PendingIntent
@@ -197,7 +198,7 @@ jobs:
 
           class MainActivity : FlutterActivity() {{
               private val CHANNEL = "risalet/prayer_notif"
-              private val NOTIF_CHANNEL_ID = "risalet_persistent_prayer_v4"
+              private val NOTIF_CHANNEL_ID = "risalet_persistent_prayer_v5"
               private val NOTIF_ID = 1001
 
               override fun configureFlutterEngine(flutterEngine: FlutterEngine) {{
@@ -240,6 +241,7 @@ jobs:
                           NotificationManager.IMPORTANCE_LOW
                       )
                       ch.setShowBadge(false)
+                      ch.lockscreenVisibility = Notification.VISIBILITY_SECRET
                       nm.createNotificationChannel(ch)
                   }}
 
@@ -258,7 +260,7 @@ jobs:
                       val k = keys[i]
                       rv.setTextViewText(timeIds[i], times[k] ?: "--:--")
                       if (k == nextName) {{
-                          val hl = Color.parseColor("#FF7A45")
+                          val hl = Color.parseColor("#E8C468")
                           rv.setTextColor(labelIds[i], hl)
                           rv.setTextColor(timeIds[i], hl)
                       }}
@@ -280,6 +282,7 @@ jobs:
                       .setAutoCancel(false)
                       .setOnlyAlertOnce(true)
                       .setShowWhen(false)
+                      .setVisibility(NotificationCompat.VISIBILITY_SECRET)
                       .setSubText("$nextName:$nextTime")
                       .setCustomContentView(rv)
                       .setCustomBigContentView(rv)
