@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
@@ -121,6 +122,64 @@ class _ReaderBlock {
     required this.isHeading,
     required this.isArabic,
   });
+}
+
+class _FlatBlockItem {
+  final int flatIndex;
+  final int chapterIndex;
+  final int blockIndex;
+  final _ReaderBlock block;
+
+  const _FlatBlockItem({
+    required this.flatIndex,
+    required this.chapterIndex,
+    required this.blockIndex,
+    required this.block,
+  });
+}
+
+class _TrackedItem extends StatefulWidget {
+  final int flatIndex;
+  final Map<int, BuildContext> registry;
+  final Widget child;
+
+  const _TrackedItem({
+    super.key,
+    required this.flatIndex,
+    required this.registry,
+    required this.child,
+  });
+
+  @override
+  State<_TrackedItem> createState() => _TrackedItemState();
+}
+
+class _TrackedItemState extends State<_TrackedItem> {
+  @override
+  void initState() {
+    super.initState();
+    widget.registry[widget.flatIndex] = context;
+  }
+
+  @override
+  void didUpdateWidget(covariant _TrackedItem oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.flatIndex != widget.flatIndex) {
+      oldWidget.registry.remove(oldWidget.flatIndex);
+    }
+    widget.registry[widget.flatIndex] = context;
+  }
+
+  @override
+  void dispose() {
+    if (widget.registry[widget.flatIndex] == context) {
+      widget.registry.remove(widget.flatIndex);
+    }
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.child;
 }
 
 class KitapBolum {
@@ -733,12 +792,17 @@ class EpubReaderPage extends StatefulWidget {
 class _EpubReaderPageState extends State<EpubReaderPage> {
   final _OkumaAyarlari _okuma = _OkumaAyarlari();
   final ScrollController _scrollCtrl = ScrollController();
+  final Map<int, BuildContext> _mountedItemContexts = {};
 
   bool _loading = true;
   String? _errorMsg;
   List<KitapBolum> _chapters = [];
   int _currentChapter = 0;
+  int _currentFlatIndex = 0;
+  double _lastScrollOffset = 0.0;
   bool _showBars = true;
+  bool _restoringPosition = false;
+  Timer? _saveDebounce;
 
   List<Map<String, dynamic>> _bookmarks = [];
   List<Map<String, dynamic>> _notes = [];
@@ -750,16 +814,104 @@ class _EpubReaderPageState extends State<EpubReaderPage> {
     _initReader();
   }
 
+  List<_FlatBlockItem> _buildFlatBlocks() {
+    final flat = <_FlatBlockItem>[];
+    for (int cIdx = 0; cIdx < _chapters.length; cIdx++) {
+      final visible = _chapters[cIdx].blocks.where((b) {
+        if (_okuma.metinDuzeni == 'arabic') return b.isArabic || b.isHeading;
+        if (_okuma.metinDuzeni == 'turkish') return !b.isArabic || b.isHeading;
+        return true;
+      }).toList();
+      for (int bIdx = 0; bIdx < visible.length; bIdx++) {
+        flat.add(_FlatBlockItem(
+          flatIndex: flat.length,
+          chapterIndex: cIdx,
+          blockIndex: bIdx,
+          block: visible[bIdx],
+        ));
+      }
+    }
+    return flat;
+  }
+
+  int _detectTopVisibleFlatIndex(List<_FlatBlockItem> flatItems) {
+    if (_mountedItemContexts.isEmpty || flatItems.isEmpty) {
+      return _currentFlatIndex.clamp(0, flatItems.isEmpty ? 0 : flatItems.length - 1);
+    }
+    final topThreshold =
+        (mounted ? MediaQuery.of(context).padding.top : 0.0) + (_showBars ? 64.0 : 16.0);
+
+    final sortedIndices = _mountedItemContexts.keys.toList()..sort();
+    int? bestIdx;
+    for (final idx in sortedIndices) {
+      final ctx = _mountedItemContexts[idx];
+      if (ctx == null || !ctx.mounted) continue;
+      final ro = ctx.findRenderObject();
+      if (ro is RenderBox && ro.hasSize) {
+        final top = ro.localToGlobal(Offset.zero).dy;
+        final bottom = top + ro.size.height;
+        if (bottom > topThreshold) {
+          bestIdx = idx;
+          break;
+        }
+      }
+    }
+    bestIdx ??= sortedIndices.first;
+    return bestIdx.clamp(0, flatItems.length - 1);
+  }
+
   void _onScroll() {
-    if (!_okuma.toolbarSabit && _showBars && _scrollCtrl.offset > 60) {
+    if (!_scrollCtrl.hasClients) return;
+    _lastScrollOffset = _scrollCtrl.offset;
+
+    if (!_restoringPosition &&
+        !_okuma.toolbarSabit &&
+        _showBars &&
+        _scrollCtrl.offset > 60) {
       setState(() => _showBars = false);
     }
+
+    final flat = _buildFlatBlocks();
+    if (flat.isNotEmpty) {
+      final topFlat = _detectTopVisibleFlatIndex(flat);
+      final newChapter = flat[topFlat].chapterIndex;
+      if (topFlat != _currentFlatIndex || newChapter != _currentChapter) {
+        if (newChapter != _currentChapter) {
+          setState(() {
+            _currentFlatIndex = topFlat;
+            _currentChapter = newChapter;
+          });
+        } else {
+          _currentFlatIndex = topFlat;
+        }
+      }
+    }
+
+    if (!_restoringPosition) {
+      _saveDebounce?.cancel();
+      _saveDebounce = Timer(const Duration(milliseconds: 450), () {
+        _saveReadingPosition();
+      });
+    }
+  }
+
+  Future<void> _saveReadingPosition() async {
+    if (_chapters.isEmpty) return;
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setInt('epub_ch_${widget.bookId}', _currentChapter);
+    await prefs.setDouble('epub_scroll_${widget.bookId}', _lastScrollOffset);
+    await _updateBookProgressInStorage(
+      widget.bookId,
+      currentChapter: _currentChapter + 1,
+      totalChapters: _chapters.length,
+    );
   }
 
   Future<void> _initReader() async {
     await _okuma.load();
     final prefs = await SharedPreferences.getInstance();
     final savedChapter = prefs.getInt('epub_ch_${widget.bookId}') ?? 0;
+    final savedScroll = prefs.getDouble('epub_scroll_${widget.bookId}');
     final bmRaw = prefs.getString('epub_bm_${widget.bookId}');
     final notesRaw = prefs.getString('epub_notes_${widget.bookId}');
 
@@ -789,6 +941,22 @@ class _EpubReaderPageState extends State<EpubReaderPage> {
         totalChapters: extracted.isEmpty ? 1 : extracted.length,
         author: parsed.author,
       );
+
+      if (extracted.isNotEmpty) {
+        WidgetsBinding.instance.addPostFrameCallback((_) async {
+          if (!mounted || !_scrollCtrl.hasClients) return;
+          _restoringPosition = true;
+          if (savedScroll != null && savedScroll > 0) {
+            _scrollCtrl.jumpTo(
+              savedScroll.clamp(0.0, _scrollCtrl.position.maxScrollExtent),
+            );
+            _lastScrollOffset = _scrollCtrl.offset;
+          } else if (safeIndex > 0) {
+            await _scrollToChapterAndBlock(safeIndex);
+          }
+          _restoringPosition = false;
+        });
+      }
     } catch (e) {
       if (!mounted) return;
       setState(() {
@@ -798,40 +966,154 @@ class _EpubReaderPageState extends State<EpubReaderPage> {
     }
   }
 
-  Future<void> _goToChapter(int idx) async {
-    if (idx < 0 || idx >= _chapters.length) return;
-    setState(() {
-      _currentChapter = idx;
-      if (_okuma.toolbarSabit) _showBars = true;
-    });
-    if (_scrollCtrl.hasClients) {
-      _scrollCtrl.jumpTo(0);
+  double _estimateOffsetForFlatIndex(
+      List<_FlatBlockItem> flat, int targetFlatIndex) {
+    double offset = _showBars ? 72.0 : 24.0;
+    final lineHeight = _okuma.turkceBoyut * 1.65;
+    for (int i = 0; i < targetFlatIndex && i < flat.length; i++) {
+      final b = flat[i].block;
+      if (b.isHeading) {
+        offset += 54.0;
+      } else {
+        final lines = (b.text.length / 34).ceil().clamp(1, 35);
+        offset += lines * lineHeight + 14.0;
+      }
     }
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setInt('epub_ch_${widget.bookId}', idx);
-    await _updateBookProgressInStorage(
-      widget.bookId,
-      currentChapter: idx + 1,
-      totalChapters: _chapters.length,
-    );
+    return offset;
   }
 
-  bool get _isCurrentBookmarked =>
-      _bookmarks.any((b) => b['chapter'] == _currentChapter);
+  Future<void> _scrollToFlatIndex(int targetFlatIndex,
+      {double? savedOffset}) async {
+    final flat = _buildFlatBlocks();
+    if (flat.isEmpty || !_scrollCtrl.hasClients) return;
+    final clamped = targetFlatIndex.clamp(0, flat.length - 1);
+
+    _restoringPosition = true;
+    try {
+      if (savedOffset != null && savedOffset >= 0) {
+        _scrollCtrl.jumpTo(
+          savedOffset.clamp(0.0, _scrollCtrl.position.maxScrollExtent),
+        );
+        _lastScrollOffset = _scrollCtrl.offset;
+        await WidgetsBinding.instance.endOfFrame;
+        if (!mounted) return;
+        setState(() {
+          _currentFlatIndex = _detectTopVisibleFlatIndex(flat);
+          _currentChapter = flat[_currentFlatIndex].chapterIndex;
+        });
+        await _saveReadingPosition();
+        return;
+      }
+
+      if (!_mountedItemContexts.containsKey(clamped)) {
+        double guess = _estimateOffsetForFlatIndex(flat, clamped);
+        _scrollCtrl.jumpTo(
+          guess.clamp(0.0, _scrollCtrl.position.maxScrollExtent),
+        );
+        await WidgetsBinding.instance.endOfFrame;
+
+        for (int attempt = 0; attempt < 5; attempt++) {
+          if (!mounted || !_scrollCtrl.hasClients) return;
+          if (_mountedItemContexts.containsKey(clamped)) break;
+          if (_mountedItemContexts.isEmpty) break;
+          final keys = _mountedItemContexts.keys.toList()..sort();
+          final minIdx = keys.first;
+          final maxIdx = keys.last;
+          final currentPx = _scrollCtrl.offset;
+          if (clamped < minIdx) {
+            final avg = minIdx > 0 ? (currentPx / minIdx).clamp(20.0, 200.0) : 60.0;
+            final delta = (minIdx - clamped) * avg;
+            _scrollCtrl.jumpTo(
+              (currentPx - delta).clamp(0.0, _scrollCtrl.position.maxScrollExtent),
+            );
+          } else if (clamped > maxIdx) {
+            final avg = maxIdx > 0 ? (currentPx / maxIdx).clamp(20.0, 200.0) : 60.0;
+            final delta = (clamped - maxIdx) * avg;
+            _scrollCtrl.jumpTo(
+              (currentPx + delta).clamp(0.0, _scrollCtrl.position.maxScrollExtent),
+            );
+          }
+          await WidgetsBinding.instance.endOfFrame;
+        }
+      }
+
+      if (!mounted) return;
+      final ctx = _mountedItemContexts[clamped];
+      if (ctx != null && ctx.mounted) {
+        await Scrollable.ensureVisible(
+          ctx,
+          alignment: 0.08,
+          duration: const Duration(milliseconds: 220),
+          curve: Curves.easeOut,
+        );
+      }
+      if (!mounted || !_scrollCtrl.hasClients) return;
+      _lastScrollOffset = _scrollCtrl.offset;
+      setState(() {
+        _currentFlatIndex = clamped;
+        _currentChapter = flat[clamped].chapterIndex;
+      });
+      await _saveReadingPosition();
+    } finally {
+      _restoringPosition = false;
+    }
+  }
+
+  Future<void> _scrollToChapterAndBlock(
+    int chapterIdx, {
+    int blockIdx = 0,
+    double? savedOffset,
+  }) async {
+    final flat = _buildFlatBlocks();
+    if (flat.isEmpty) return;
+
+    if (savedOffset != null) {
+      await _scrollToFlatIndex(0, savedOffset: savedOffset);
+      return;
+    }
+
+    int target = flat.indexWhere(
+      (item) => item.chapterIndex == chapterIdx && item.blockIndex == blockIdx,
+    );
+    if (target < 0) {
+      target = flat.indexWhere((item) => item.chapterIndex >= chapterIdx);
+    }
+    if (target < 0) target = 0;
+    await _scrollToFlatIndex(target);
+  }
+
+  bool get _isCurrentBookmarked {
+    return _bookmarks.any((b) {
+      if (b['flatIndex'] != null) {
+        return ((b['flatIndex'] as int) - _currentFlatIndex).abs() <= 2;
+      }
+      return b['chapter'] == _currentChapter;
+    });
+  }
 
   Future<void> _toggleBookmark() async {
-    if (_chapters.isEmpty) return;
-    final ch = _chapters[_currentChapter];
-    final excerpt = ch.blocks.isNotEmpty ? ch.blocks.first.text : ch.title;
+    final flat = _buildFlatBlocks();
+    if (flat.isEmpty) return;
+    final currentIdx = _detectTopVisibleFlatIndex(flat);
+    final item = flat[currentIdx];
+    final ch = _chapters[item.chapterIndex];
+    final excerpt = item.block.text;
 
     setState(() {
-      final existingIdx =
-          _bookmarks.indexWhere((b) => b['chapter'] == _currentChapter);
+      final existingIdx = _bookmarks.indexWhere((b) {
+        if (b['flatIndex'] != null) {
+          return ((b['flatIndex'] as int) - currentIdx).abs() <= 2;
+        }
+        return b['chapter'] == item.chapterIndex;
+      });
       if (existingIdx >= 0) {
         _bookmarks.removeAt(existingIdx);
       } else {
         _bookmarks.add({
-          'chapter': _currentChapter,
+          'chapter': item.chapterIndex,
+          'block': item.blockIndex,
+          'flatIndex': currentIdx,
+          'scrollOffset': _scrollCtrl.hasClients ? _scrollCtrl.offset : 0.0,
           'title': ch.title,
           'excerpt':
               excerpt.length > 90 ? '${excerpt.substring(0, 90)}...' : excerpt,
@@ -848,9 +1130,9 @@ class _EpubReaderPageState extends State<EpubReaderPage> {
     await prefs.setString('epub_notes_${widget.bookId}', jsonEncode(_notes));
   }
 
-  void _openParagraphAction(_ReaderBlock block, int blockIndex) {
+  void _openParagraphAction(_ReaderBlock block, int chapterIndex, int blockIndex) {
     final existingIdx = _notes.indexWhere(
-      (n) => n['chapter'] == _currentChapter && n['block'] == blockIndex,
+      (n) => n['chapter'] == chapterIndex && n['block'] == blockIndex,
     );
     final noteCtrl = TextEditingController(
       text: existingIdx >= 0 ? (_notes[existingIdx]['note'] ?? '') : '',
@@ -928,9 +1210,9 @@ class _EpubReaderPageState extends State<EpubReaderPage> {
                   ),
                   onPressed: () async {
                     final item = {
-                      'chapter': _currentChapter,
+                      'chapter': chapterIndex,
                       'block': blockIndex,
-                      'chapterTitle': _chapters[_currentChapter].title,
+                      'chapterTitle': _chapters[chapterIndex].title,
                       'excerpt': block.text.length > 100
                           ? '${block.text.substring(0, 100)}...'
                           : block.text,
@@ -960,6 +1242,7 @@ class _EpubReaderPageState extends State<EpubReaderPage> {
 
   void _openSearchSheet() {
     String query = '';
+    final flat = _buildFlatBlocks();
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
@@ -972,18 +1255,16 @@ class _EpubReaderPageState extends State<EpubReaderPage> {
           final results = <Map<String, dynamic>>[];
           if (query.trim().length >= 2) {
             final q = query.trim().toLowerCase();
-            for (final ch in _chapters) {
-              for (final b in ch.blocks) {
-                if (b.text.toLowerCase().contains(q)) {
-                  results.add({
-                    'chapter': ch.index,
-                    'title': ch.title,
-                    'text': b.text,
-                  });
-                  if (results.length >= 40) break;
-                }
+            for (final item in flat) {
+              if (item.block.text.toLowerCase().contains(q)) {
+                results.add({
+                  'flatIndex': item.flatIndex,
+                  'chapter': item.chapterIndex,
+                  'title': _chapters[item.chapterIndex].title,
+                  'text': item.block.text,
+                });
+                if (results.length >= 40) break;
               }
-              if (results.length >= 40) break;
             }
           }
           return SizedBox(
@@ -1057,7 +1338,7 @@ class _EpubReaderPageState extends State<EpubReaderPage> {
                                     ),
                                     onTap: () {
                                       Navigator.pop(ctx);
-                                      _goToChapter(r['chapter'] as int);
+                                      _scrollToFlatIndex(r['flatIndex'] as int);
                                     },
                                   );
                                 },
@@ -1073,7 +1354,7 @@ class _EpubReaderPageState extends State<EpubReaderPage> {
   }
 
   void _openYerIsaretleriSheet({int initialTab = 0}) {
-    int tab = initialTab;
+    int tab = initialTab.clamp(0, 1);
     bool sortAsc = true;
 
     showModalBottomSheet(
@@ -1087,8 +1368,12 @@ class _EpubReaderPageState extends State<EpubReaderPage> {
         builder: (ctx, setModalState) {
           final sortedBookmarks = List<Map<String, dynamic>>.from(_bookmarks);
           if (sortAsc) {
-            sortedBookmarks.sort((a, b) =>
-                (a['chapter'] as int).compareTo(b['chapter'] as int));
+            sortedBookmarks.sort((a, b) {
+              final fa = a['flatIndex'] as int?;
+              final fb = b['flatIndex'] as int?;
+              if (fa != null && fb != null) return fa.compareTo(fb);
+              return (a['chapter'] as int).compareTo(b['chapter'] as int);
+            });
           } else {
             sortedBookmarks.sort((a, b) =>
                 (b['time'] as int? ?? 0).compareTo(a['time'] as int? ?? 0));
@@ -1119,9 +1404,7 @@ class _EpubReaderPageState extends State<EpubReaderPage> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              tab == 0
-                                  ? 'İçindekiler'
-                                  : (tab == 1 ? 'Yer işaretleri' : 'Notlarım'),
+                              tab == 0 ? 'Yer işaretleri' : 'Notlarım',
                               style: GoogleFonts.inter(
                                 fontSize: 22,
                                 fontWeight: FontWeight.w700,
@@ -1156,223 +1439,187 @@ class _EpubReaderPageState extends State<EpubReaderPage> {
                   ),
                   child: Row(
                     children: [
-                      _modalTabBtn('İçindekiler', tab == 0,
+                      _modalTabBtn('İşaretler', tab == 0,
                           () => setModalState(() => tab = 0)),
-                      _modalTabBtn('İşaretler', tab == 1,
+                      _modalTabBtn('Notlarım', tab == 1,
                           () => setModalState(() => tab = 1)),
-                      _modalTabBtn('Notlarım', tab == 2,
-                          () => setModalState(() => tab = 2)),
                     ],
                   ),
                 ),
                 const SizedBox(height: 12),
                 Expanded(
                   child: tab == 0
-                      ? ListView.builder(
-                          padding: const EdgeInsets.symmetric(horizontal: 16),
-                          itemCount: _chapters.length,
-                          itemBuilder: (_, i) {
-                            final ch = _chapters[i];
-                            final active = i == _currentChapter;
-                            return ListTile(
-                              shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(12)),
-                              tileColor: active
-                                  ? const Color(0xFF1F4E37)
-                                      .withValues(alpha: 0.1)
-                                  : null,
-                              leading: Text(
-                                '${i + 1}',
-                                style: GoogleFonts.inter(
-                                  fontWeight: FontWeight.w700,
-                                  color: active
-                                      ? const Color(0xFF1F4E37)
-                                      : const Color(0xFF6B6257),
-                                ),
-                              ),
-                              title: Text(
-                                ch.title,
-                                style: GoogleFonts.inter(
-                                  fontWeight: active
-                                      ? FontWeight.w700
-                                      : FontWeight.w500,
-                                  color: active
-                                      ? const Color(0xFF1F4E37)
-                                      : const Color(0xFF2B251E),
-                                ),
-                              ),
-                              onTap: () {
-                                Navigator.pop(ctx);
-                                _goToChapter(i);
-                              },
-                            );
-                          },
-                        )
-                      : tab == 1
-                          ? Padding(
-                              padding:
-                                  const EdgeInsets.symmetric(horizontal: 20),
-                              child: Column(
+                      ? Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 20),
+                          child: Column(
+                            children: [
+                              Row(
+                                mainAxisAlignment:
+                                    MainAxisAlignment.spaceBetween,
                                 children: [
-                                  Row(
-                                    mainAxisAlignment:
-                                        MainAxisAlignment.spaceBetween,
-                                    children: [
-                                      Text(
-                                        '${sortedBookmarks.length} yer işareti',
-                                        style: GoogleFonts.inter(
-                                            color: const Color(0xFF6B6257)),
-                                      ),
-                                      InkWell(
-                                        onTap: () => setModalState(
-                                            () => sortAsc = !sortAsc),
-                                        child: Row(
-                                          children: [
-                                            const Icon(Icons.swap_vert,
-                                                size: 18,
-                                                color: Color(0xFF1F4E37)),
-                                            const SizedBox(width: 4),
-                                            Text(
-                                              sortAsc
-                                                  ? 'Sayfa sırası'
-                                                  : 'En yeni',
-                                              style: GoogleFonts.inter(
-                                                fontWeight: FontWeight.w600,
-                                                color: const Color(0xFF1F4E37),
-                                              ),
-                                            ),
-                                          ],
-                                        ),
-                                      ),
-                                    ],
+                                  Text(
+                                    '${sortedBookmarks.length} yer işareti',
+                                    style: GoogleFonts.inter(
+                                        color: const Color(0xFF6B6257)),
                                   ),
-                                  const Divider(height: 20),
-                                  Expanded(
-                                    child: sortedBookmarks.isEmpty
-                                        ? Center(
-                                            child: Text(
-                                              'Henüz yer işareti eklenmedi.\nOkuma ekranında sağ üstteki bayrağa dokunun.',
-                                              textAlign: TextAlign.center,
-                                              style: GoogleFonts.inter(
-                                                  color:
-                                                      const Color(0xFF6B6257)),
-                                            ),
-                                          )
-                                        : ListView.builder(
-                                            itemCount: sortedBookmarks.length,
-                                            itemBuilder: (_, i) {
-                                              final bm = sortedBookmarks[i];
-                                              final chIdx =
-                                                  bm['chapter'] as int;
-                                              return ListTile(
-                                                contentPadding: EdgeInsets.zero,
-                                                leading: const Icon(
-                                                    Icons.bookmark,
-                                                    color: Color(0xFFE6B422)),
-                                                title: Text(
-                                                  'Bölüm ${chIdx + 1}',
-                                                  style: GoogleFonts.inter(
-                                                      fontWeight:
-                                                          FontWeight.w700),
-                                                ),
-                                                subtitle: Column(
-                                                  crossAxisAlignment:
-                                                      CrossAxisAlignment.start,
-                                                  children: [
-                                                    Text(bm['title'] ?? ''),
-                                                    Text(
-                                                      bm['excerpt'] ?? '',
-                                                      maxLines: 1,
-                                                      overflow:
-                                                          TextOverflow.ellipsis,
-                                                      style: GoogleFonts.inter(
-                                                          fontSize: 12,
-                                                          color: const Color(
-                                                              0xFF6B6257)),
-                                                    ),
-                                                  ],
-                                                ),
-                                                trailing: IconButton(
-                                                  icon: const Icon(
-                                                      Icons.delete_outline,
-                                                      size: 20),
-                                                  onPressed: () async {
-                                                    setState(() => _bookmarks
-                                                        .removeWhere((e) =>
-                                                            e['chapter'] ==
-                                                            chIdx));
-                                                    final prefs =
-                                                        await SharedPreferences
-                                                            .getInstance();
-                                                    await prefs.setString(
-                                                        'epub_bm_${widget.bookId}',
-                                                        jsonEncode(_bookmarks));
-                                                    setModalState(() {});
-                                                  },
-                                                ),
-                                                onTap: () {
-                                                  Navigator.pop(ctx);
-                                                  _goToChapter(chIdx);
-                                                },
-                                              );
-                                            },
+                                  InkWell(
+                                    onTap: () =>
+                                        setModalState(() => sortAsc = !sortAsc),
+                                    child: Row(
+                                      children: [
+                                        const Icon(Icons.swap_vert,
+                                            size: 18,
+                                            color: Color(0xFF1F4E37)),
+                                        const SizedBox(width: 4),
+                                        Text(
+                                          sortAsc ? 'Kitap sırası' : 'En yeni',
+                                          style: GoogleFonts.inter(
+                                            fontWeight: FontWeight.w600,
+                                            color: const Color(0xFF1F4E37),
                                           ),
+                                        ),
+                                      ],
+                                    ),
                                   ),
                                 ],
                               ),
-                            )
-                          : Padding(
-                              padding:
-                                  const EdgeInsets.symmetric(horizontal: 20),
-                              child: _notes.isEmpty
-                                  ? Center(
-                                      child: Text(
-                                        'Henüz not veya vurgu eklenmedi.\nHerhangi bir paragrafa basılı tutarak not ekleyebilirsiniz.',
-                                        textAlign: TextAlign.center,
-                                        style: GoogleFonts.inter(
-                                            color: const Color(0xFF6B6257)),
-                                      ),
-                                    )
-                                  : ListView.separated(
-                                      itemCount: _notes.length,
-                                      separatorBuilder: (_, __) =>
-                                          const Divider(),
-                                      itemBuilder: (_, i) {
-                                        final n = _notes[i];
-                                        return ListTile(
-                                          contentPadding: EdgeInsets.zero,
-                                          leading: const Icon(Icons.edit_note,
-                                              color: Color(0xFF1F4E37)),
-                                          title: Text(
-                                            (n['note'] ?? '').isNotEmpty
-                                                ? n['note']
-                                                : 'Vurgulanmış Metin',
-                                            style: GoogleFonts.inter(
-                                                fontWeight: FontWeight.w700),
-                                          ),
-                                          subtitle: Text(
-                                            'Bölüm ${(n['chapter'] as int) + 1} • ${n['excerpt'] ?? ''}',
-                                            maxLines: 2,
-                                            overflow: TextOverflow.ellipsis,
-                                          ),
-                                          trailing: IconButton(
-                                            icon: const Icon(
-                                                Icons.delete_outline,
-                                                size: 20),
-                                            onPressed: () async {
-                                              setState(() => _notes.removeAt(i));
-                                              await _saveNotes();
-                                              setModalState(() {});
+                              const Divider(height: 20),
+                              Expanded(
+                                child: sortedBookmarks.isEmpty
+                                    ? Center(
+                                        child: Text(
+                                          'Henüz yer işareti eklenmedi.\nOkuma ekranında sağ üstteki bayrağa dokunun.',
+                                          textAlign: TextAlign.center,
+                                          style: GoogleFonts.inter(
+                                              color: const Color(0xFF6B6257)),
+                                        ),
+                                      )
+                                    : ListView.builder(
+                                        itemCount: sortedBookmarks.length,
+                                        itemBuilder: (_, i) {
+                                          final bm = sortedBookmarks[i];
+                                          final chIdx = bm['chapter'] as int;
+                                          final blockIdx =
+                                              (bm['block'] as int?) ?? 0;
+                                          final savedOffset =
+                                              (bm['scrollOffset'] as num?)
+                                                  ?.toDouble();
+                                          return ListTile(
+                                            contentPadding: EdgeInsets.zero,
+                                            leading: const Icon(Icons.bookmark,
+                                                color: Color(0xFFE6B422)),
+                                            title: Text(
+                                              'Bölüm ${chIdx + 1}',
+                                              style: GoogleFonts.inter(
+                                                  fontWeight: FontWeight.w700),
+                                            ),
+                                            subtitle: Column(
+                                              crossAxisAlignment:
+                                                  CrossAxisAlignment.start,
+                                              children: [
+                                                Text(bm['title'] ?? ''),
+                                                Text(
+                                                  bm['excerpt'] ?? '',
+                                                  maxLines: 1,
+                                                  overflow:
+                                                      TextOverflow.ellipsis,
+                                                  style: GoogleFonts.inter(
+                                                      fontSize: 12,
+                                                      color: const Color(
+                                                          0xFF6B6257)),
+                                                ),
+                                              ],
+                                            ),
+                                            trailing: IconButton(
+                                              icon: const Icon(
+                                                  Icons.delete_outline,
+                                                  size: 20),
+                                              onPressed: () async {
+                                                setState(() => _bookmarks
+                                                    .remove(bm));
+                                                final prefs =
+                                                    await SharedPreferences
+                                                        .getInstance();
+                                                await prefs.setString(
+                                                    'epub_bm_${widget.bookId}',
+                                                    jsonEncode(_bookmarks));
+                                                setModalState(() {});
+                                              },
+                                            ),
+                                            onTap: () {
+                                              Navigator.pop(ctx);
+                                              if (bm['flatIndex'] != null) {
+                                                _scrollToFlatIndex(
+                                                  bm['flatIndex'] as int,
+                                                  savedOffset: savedOffset,
+                                                );
+                                              } else {
+                                                _scrollToChapterAndBlock(
+                                                  chIdx,
+                                                  blockIdx: blockIdx,
+                                                  savedOffset: savedOffset,
+                                                );
+                                              }
                                             },
-                                          ),
-                                          onTap: () {
-                                            Navigator.pop(ctx);
-                                            _goToChapter(n['chapter'] as int);
-                                          },
+                                          );
+                                        },
+                                      ),
+                              ),
+                            ],
+                          ),
+                        )
+                      : Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 20),
+                          child: _notes.isEmpty
+                              ? Center(
+                                  child: Text(
+                                    'Henüz not veya vurgu eklenmedi.\nHerhangi bir paragrafa basılı tutarak not ekleyebilirsiniz.',
+                                    textAlign: TextAlign.center,
+                                    style: GoogleFonts.inter(
+                                        color: const Color(0xFF6B6257)),
+                                  ),
+                                )
+                              : ListView.separated(
+                                  itemCount: _notes.length,
+                                  separatorBuilder: (_, __) => const Divider(),
+                                  itemBuilder: (_, i) {
+                                    final n = _notes[i];
+                                    return ListTile(
+                                      contentPadding: EdgeInsets.zero,
+                                      leading: const Icon(Icons.edit_note,
+                                          color: Color(0xFF1F4E37)),
+                                      title: Text(
+                                        (n['note'] ?? '').isNotEmpty
+                                            ? n['note']
+                                            : 'Vurgulanmış Metin',
+                                        style: GoogleFonts.inter(
+                                            fontWeight: FontWeight.w700),
+                                      ),
+                                      subtitle: Text(
+                                        'Bölüm ${(n['chapter'] as int) + 1} • ${n['excerpt'] ?? ''}',
+                                        maxLines: 2,
+                                        overflow: TextOverflow.ellipsis,
+                                      ),
+                                      trailing: IconButton(
+                                        icon: const Icon(Icons.delete_outline,
+                                            size: 20),
+                                        onPressed: () async {
+                                          setState(() => _notes.removeAt(i));
+                                          await _saveNotes();
+                                          setModalState(() {});
+                                        },
+                                      ),
+                                      onTap: () {
+                                        Navigator.pop(ctx);
+                                        _scrollToChapterAndBlock(
+                                          n['chapter'] as int,
+                                          blockIdx: (n['block'] as int?) ?? 0,
                                         );
                                       },
-                                    ),
-                            ),
+                                    );
+                                  },
+                                ),
+                        ),
                 ),
               ],
             ),
@@ -1932,18 +2179,18 @@ class _EpubReaderPageState extends State<EpubReaderPage> {
 
   @override
   void dispose() {
+    _saveDebounce?.cancel();
+    _saveReadingPosition();
     _scrollCtrl.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    final chapter = _chapters.isNotEmpty ? _chapters[_currentChapter] : null;
-    final visibleBlocks = (chapter?.blocks ?? []).where((b) {
-      if (_okuma.metinDuzeni == 'arabic') return b.isArabic || b.isHeading;
-      if (_okuma.metinDuzeni == 'turkish') return !b.isArabic || b.isHeading;
-      return true;
-    }).toList();
+    final chapter = _chapters.isNotEmpty
+        ? _chapters[_currentChapter.clamp(0, _chapters.length - 1)]
+        : null;
+    final flatBlocks = _buildFlatBlocks();
 
     return Scaffold(
       backgroundColor: _okuma.pageBg,
@@ -1965,7 +2212,7 @@ class _EpubReaderPageState extends State<EpubReaderPage> {
                   ),
                 ),
               )
-            else if (_chapters.isEmpty)
+            else if (_chapters.isEmpty || flatBlocks.isEmpty)
               Center(
                 child: Text(
                   'Bu EPUB dosyasında okunabilir metin bölümü bulunamadı.',
@@ -1988,119 +2235,61 @@ class _EpubReaderPageState extends State<EpubReaderPage> {
                     22,
                     110,
                   ),
-                  itemCount: visibleBlocks.length + 2,
+                  itemCount: flatBlocks.length,
                   itemBuilder: (_, idx) {
-                    if (idx == 0) {
-                      return Column(
-                        children: [
-                          Text(
-                            'Bölüm ${_currentChapter + 1} / ${_chapters.length}',
-                            style: GoogleFonts.inter(
-                              fontSize: 13.5,
-                              color: const Color(0xFF6B6257),
-                            ),
-                          ),
-                          const SizedBox(height: 10),
-                          Text(
-                            chapter!.title,
-                            textAlign: TextAlign.center,
-                            style: GoogleFonts.inter(
-                              fontSize: 21,
-                              fontWeight: FontWeight.w800,
-                              color: _okuma.pageText,
-                            ),
-                          ),
-                          const SizedBox(height: 18),
-                        ],
-                      );
-                    }
-                    if (idx == visibleBlocks.length + 1) {
-                      return Column(
-                        children: [
-                          const SizedBox(height: 22),
-                          const Divider(color: Color(0xFFD8CEBC)),
-                          const SizedBox(height: 8),
-                          Text(
-                            'Bölüm ${_currentChapter + 1} sonu',
-                            style: GoogleFonts.inter(
-                              fontSize: 13,
-                              color: const Color(0xFF6B6257),
-                            ),
-                          ),
-                          const SizedBox(height: 18),
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                            children: [
-                              OutlinedButton.icon(
-                                onPressed: _currentChapter > 0
-                                    ? () => _goToChapter(_currentChapter - 1)
-                                    : null,
-                                icon: const Icon(Icons.chevron_left),
-                                label: const Text('Önceki Bölüm'),
-                              ),
-                              ElevatedButton.icon(
-                                style: ElevatedButton.styleFrom(
-                                  backgroundColor: const Color(0xFF1F4E37),
-                                  foregroundColor: Colors.white,
-                                ),
-                                onPressed:
-                                    _currentChapter < _chapters.length - 1
-                                        ? () =>
-                                            _goToChapter(_currentChapter + 1)
-                                        : null,
-                                icon: const Icon(Icons.chevron_right),
-                                label: const Text('Sonraki Bölüm'),
-                              ),
-                            ],
-                          ),
-                        ],
-                      );
-                    }
-
-                    final blockIndex = idx - 1;
-                    final b = visibleBlocks[blockIndex];
+                    final item = flatBlocks[idx];
+                    final b = item.block;
                     final isHighlighted = _notes.any((n) =>
-                        n['chapter'] == _currentChapter &&
-                        n['block'] == blockIndex);
+                        n['chapter'] == item.chapterIndex &&
+                        n['block'] == item.blockIndex);
                     final displayText = (b.isArabic && !_okuma.harekeli)
                         ? _stripHarekeler(b.text)
                         : b.text;
 
-                    return GestureDetector(
-                      onLongPress: () => _openParagraphAction(b, blockIndex),
-                      child: Container(
-                        margin: const EdgeInsets.only(bottom: 14),
-                        padding: isHighlighted
-                            ? const EdgeInsets.symmetric(
-                                horizontal: 8, vertical: 4)
-                            : EdgeInsets.zero,
-                        decoration: isHighlighted
-                            ? BoxDecoration(
-                                color: const Color(0xFFF6E39C),
-                                borderRadius: BorderRadius.circular(8),
-                              )
-                            : null,
-                        child: b.isArabic
-                            ? SelectableText(
-                                displayText,
-                                textAlign: TextAlign.right,
-                                textDirection: TextDirection.rtl,
-                                style: _okuma.getArapcaStyle(),
-                              )
-                            : SelectableText(
-                                displayText,
-                                textAlign: b.isHeading
-                                    ? TextAlign.center
-                                    : (_okuma.tamYasli
-                                        ? TextAlign.justify
-                                        : TextAlign.start),
-                                style: b.isHeading
-                                    ? _okuma.getTurkceStyle(
-                                        weight: FontWeight.w700,
-                                        size: _okuma.turkceBoyut + 2,
-                                      )
-                                    : _okuma.getTurkceStyle(),
-                              ),
+                    return _TrackedItem(
+                      key: ValueKey('flat_$idx'),
+                      flatIndex: idx,
+                      registry: _mountedItemContexts,
+                      child: GestureDetector(
+                        onLongPress: () => _openParagraphAction(
+                          b,
+                          item.chapterIndex,
+                          item.blockIndex,
+                        ),
+                        child: Container(
+                          margin: const EdgeInsets.only(bottom: 14),
+                          padding: isHighlighted
+                              ? const EdgeInsets.symmetric(
+                                  horizontal: 8, vertical: 4)
+                              : EdgeInsets.zero,
+                          decoration: isHighlighted
+                              ? BoxDecoration(
+                                  color: const Color(0xFFF6E39C),
+                                  borderRadius: BorderRadius.circular(8),
+                                )
+                              : null,
+                          child: b.isArabic
+                              ? SelectableText(
+                                  displayText,
+                                  textAlign: TextAlign.right,
+                                  textDirection: TextDirection.rtl,
+                                  style: _okuma.getArapcaStyle(),
+                                )
+                              : SelectableText(
+                                  displayText,
+                                  textAlign: b.isHeading
+                                      ? TextAlign.center
+                                      : (_okuma.tamYasli
+                                          ? TextAlign.justify
+                                          : TextAlign.start),
+                                  style: b.isHeading
+                                      ? _okuma.getTurkceStyle(
+                                          weight: FontWeight.w700,
+                                          size: _okuma.turkceBoyut + 2,
+                                        )
+                                      : _okuma.getTurkceStyle(),
+                                ),
+                        ),
                       ),
                     );
                   },
@@ -2219,21 +2408,10 @@ class _EpubReaderPageState extends State<EpubReaderPage> {
                         children: [
                           _bottomNavAction(
                               Icons.search, 'Ara', _openSearchSheet),
-                          _bottomNavAction(Icons.list, 'İçindekiler',
-                              () => _openYerIsaretleriSheet(initialTab: 0)),
                           _bottomNavAction(Icons.bookmarks_outlined, 'İşaretler',
+                              () => _openYerIsaretleriSheet(initialTab: 0)),
+                          _bottomNavAction(Icons.edit_note, 'Notlar',
                               () => _openYerIsaretleriSheet(initialTab: 1)),
-                          _bottomNavAction(
-                            Icons.fast_forward,
-                            'Akış',
-                            () {
-                              if (_currentChapter < _chapters.length - 1) {
-                                _goToChapter(_currentChapter + 1);
-                              } else {
-                                _goToChapter(0);
-                              }
-                            },
-                          ),
                         ],
                       ),
                     ],
@@ -2251,7 +2429,7 @@ class _EpubReaderPageState extends State<EpubReaderPage> {
       onTap: onTap,
       borderRadius: BorderRadius.circular(12),
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -2271,4 +2449,3 @@ class _EpubReaderPageState extends State<EpubReaderPage> {
     );
   }
 }
-// OKUYUCU DOSYASI SONU
