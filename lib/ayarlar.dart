@@ -20,30 +20,34 @@ class AppSettings extends ChangeNotifier {
   Color customBg = const Color(0xFFF5F3EC);
   String? bgImagePath;
 
-  String latinFont = 'Merriweather';
+  String latinFont = 'Google Sans';
   String arabicFont = 'Amiri Quran';
   double latinFontSize = 15.0;
   double arabicFontSize = 26.0;
   bool persistentNotification = true;
 
   static const List<String> latinFontOptions = [
+    'Google Sans',
     'Merriweather',
-    'Lora',
-    'EB Garamond',
-    'Crimson Pro',
-    'Inter',
-    'Plus Jakarta Sans',
-    'Nunito',
+    'Arimo',
+    'Nunito Sans',
+    'Jost',
+    'Montserrat',
+    'Roboto',
+    'Source Sans 3',
+    'Open Sans',
   ];
 
   static const Map<String, String> latinFontLabels = {
+    'Google Sans': 'Google Sans (Varsayılan / Ana Font)',
     'Merriweather': 'Merriweather (Diyanet Kitap & Meal)',
-    'Lora': 'Lora (Klasik Kitap Serif)',
-    'EB Garamond': 'EB Garamond (Klasik Baskı)',
-    'Crimson Pro': 'Crimson Pro (Zarif Eser)',
-    'Inter': 'Inter (Modern Sade)',
-    'Plus Jakarta Sans': 'Plus Jakarta Sans (Modern Net)',
-    'Nunito': 'Nunito (Yumuşak)',
+    'Arimo': 'Arimo (Helvetica Tarzı)',
+    'Nunito Sans': 'Nunito Sans (Avenir Tarzı)',
+    'Jost': 'Jost (Futura Tarzı)',
+    'Montserrat': 'Montserrat (Proxima Nova Tarzı)',
+    'Roboto': 'Roboto (Klasik Android)',
+    'Source Sans 3': 'Source Sans 3 (Temiz Okuma)',
+    'Open Sans': 'Open Sans (Dengeli & Açık)',
   };
 
   static const List<String> arabicFontOptions = [
@@ -214,46 +218,56 @@ class AppSettings extends ChangeNotifier {
     final s = size ?? latinFontSize;
     final c = color ?? textPrimary;
     switch (latinFont) {
-      case 'Plus Jakarta Sans':
-        return GoogleFonts.plusJakartaSans(
-            fontSize: s, fontWeight: weight, color: c, height: height);
-      case 'Lora':
-        return GoogleFonts.lora(
-            fontSize: s, fontWeight: weight, color: c, height: height);
       case 'Merriweather':
         return GoogleFonts.merriweather(
             fontSize: s, fontWeight: weight, color: c, height: height);
-      case 'EB Garamond':
-        return GoogleFonts.ebGaramond(
-            fontSize: s + 1.5, fontWeight: weight, color: c, height: height);
-      case 'Crimson Pro':
-        return GoogleFonts.crimsonPro(
-            fontSize: s + 1.5, fontWeight: weight, color: c, height: height);
-      case 'Nunito':
-        return GoogleFonts.nunito(
+      case 'Arimo':
+        return GoogleFonts.arimo(
+            fontSize: s, fontWeight: weight, color: c, height: height);
+      case 'Nunito Sans':
+        return GoogleFonts.nunitoSans(
+            fontSize: s, fontWeight: weight, color: c, height: height);
+      case 'Jost':
+        return GoogleFonts.jost(
+            fontSize: s, fontWeight: weight, color: c, height: height);
+      case 'Montserrat':
+        return GoogleFonts.montserrat(
+            fontSize: s, fontWeight: weight, color: c, height: height);
+      case 'Roboto':
+        return GoogleFonts.roboto(
+            fontSize: s, fontWeight: weight, color: c, height: height);
+      case 'Source Sans 3':
+        return GoogleFonts.sourceSans3(
+            fontSize: s, fontWeight: weight, color: c, height: height);
+      case 'Open Sans':
+        return GoogleFonts.openSans(
             fontSize: s, fontWeight: weight, color: c, height: height);
       default:
-        return GoogleFonts.inter(
+        return GoogleFonts.googleSans(
             fontSize: s, fontWeight: weight, color: c, height: height);
     }
   }
 
   TextTheme getAppTextTheme() {
     switch (latinFont) {
-      case 'Plus Jakarta Sans':
-        return GoogleFonts.plusJakartaSansTextTheme();
-      case 'Lora':
-        return GoogleFonts.loraTextTheme();
       case 'Merriweather':
         return GoogleFonts.merriweatherTextTheme();
-      case 'EB Garamond':
-        return GoogleFonts.ebGaramondTextTheme();
-      case 'Crimson Pro':
-        return GoogleFonts.crimsonProTextTheme();
-      case 'Nunito':
-        return GoogleFonts.nunitoTextTheme();
+      case 'Arimo':
+        return GoogleFonts.arimoTextTheme();
+      case 'Nunito Sans':
+        return GoogleFonts.nunitoSansTextTheme();
+      case 'Jost':
+        return GoogleFonts.jostTextTheme();
+      case 'Montserrat':
+        return GoogleFonts.montserratTextTheme();
+      case 'Roboto':
+        return GoogleFonts.robotoTextTheme();
+      case 'Source Sans 3':
+        return GoogleFonts.sourceSans3TextTheme();
+      case 'Open Sans':
+        return GoogleFonts.openSansTextTheme();
       default:
-        return GoogleFonts.interTextTheme();
+        return GoogleFonts.googleSansTextTheme();
     }
   }
 
@@ -299,8 +313,8 @@ class AppSettings extends ChangeNotifier {
     customBg = Color(prefs.getInt('customBg') ?? 0xFFF5F3EC);
     bgImagePath = prefs.getString('bgImagePath');
 
-    final lf = prefs.getString('latinFont') ?? 'Merriweather';
-    latinFont = latinFontOptions.contains(lf) ? lf : 'Merriweather';
+    final lf = prefs.getString('latinFont_v2') ?? 'Google Sans';
+    latinFont = latinFontOptions.contains(lf) ? lf : 'Google Sans';
 
     final af = prefs.getString('arabicFont') ?? 'Amiri Quran';
     arabicFont = arabicFontOptions.contains(af) ? af : 'Amiri Quran';
@@ -339,7 +353,7 @@ class AppSettings extends ChangeNotifier {
     } else {
       await prefs.remove('bgImagePath');
     }
-    await prefs.setString('latinFont', latinFont);
+    await prefs.setString('latinFont_v2', latinFont);
     await prefs.setString('arabicFont', arabicFont);
     await prefs.setDouble('latinFontSize', latinFontSize);
     await prefs.setDouble('arabicFontSize', arabicFontSize);
@@ -828,6 +842,7 @@ class AyarlarScreen extends StatelessWidget {
                     ),
                     const SizedBox(height: 10),
                     DropdownButtonFormField<String>(
+                      key: ValueKey('latin_${s.latinFont}'),
                       initialValue: s.latinFont,
                       isExpanded: true,
                       decoration: const InputDecoration(
