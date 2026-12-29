@@ -11,7 +11,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - uses: actions/setup-java@v4
+      - uses: setup-java@v4
         with:
           distribution: 'temurin'
           java-version: '17'
@@ -37,9 +37,10 @@ jobs:
           from collections import deque
           from pathlib import Path
           import shutil
+          import textwrap
           from PIL import Image
 
-          # 1. AndroidManifest izinleri
+          # 1. AndroidManifest izinleri ve servis tanimi
           manifest_path = Path("android/app/src/main/AndroidManifest.xml")
           manifest = manifest_path.read_text(encoding="utf-8")
           perms = """    <uses-permission android:name="android.permission.INTERNET"/>
@@ -49,8 +50,20 @@ jobs:
               <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
               <uses-permission android:name="android.permission.VIBRATE"/>
               <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS"/>
+              <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
+              <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE"/>
               <application"""
           manifest = manifest.replace("<application", perms, 1)
+          service_xml = """        <service
+                  android:name=".PrayerNotifService"
+                  android:exported="false"
+                  android:foregroundServiceType="specialUse">
+                  <property
+                      android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                      android:value="Namaz vakti geri sayim bildirimi" />
+              </service>
+          </application>"""
+          manifest = manifest.replace("</application>", service_xml, 1)
           manifest_path.write_text(manifest, encoding="utf-8")
 
           # 2. JVM-target validation hatasini engelle (gradle.properties)
@@ -95,11 +108,11 @@ jobs:
               rg += '\nsubprojects {\n    tasks.configureEach {\n        if (name.contains("lint", ignoreCase = true)) {\n            enabled = false\n        }\n    }\n}\n'
               root_kts.write_text(rg, encoding="utf-8")
 
-          # 4. Ozel Vakit Bildirimi Layout (RemoteViews) ve MainActivity.kt
+          # 4. Ozel Vakit Bildirimi Layout (RemoteViews), PrayerNotifService.kt ve MainActivity.kt
           res_dir = Path("android/app/src/main/res")
           layout_dir = res_dir / "layout"
           layout_dir.mkdir(parents=True, exist_ok=True)
-          (layout_dir / "prayer_notification.xml").write_text('''<?xml version="1.0" encoding="utf-8"?>
+          (layout_dir / "prayer_notification.xml").write_text(textwrap.dedent('''<?xml version="1.0" encoding="utf-8"?>
           <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
               android:layout_width="match_parent"
               android:layout_height="wrap_content"
@@ -170,7 +183,7 @@ jobs:
                   <TextView android:id="@+id/val_yatsi" style="@android:style/TextAppearance.Material.Notification.Info" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:gravity="center" android:singleLine="true" android:ellipsize="none" android:textSize="10.5sp" android:textStyle="bold" />
               </LinearLayout>
           </LinearLayout>
-          ''', encoding="utf-8")
+          '''), encoding="utf-8")
 
           kt_files = list(Path("android/app/src/main/kotlin").rglob("MainActivity.kt"))
           if kt_files:
@@ -180,119 +193,337 @@ jobs:
                   if ln.startswith("package "):
                       pkg_line = ln
                       break
-              kt_path.write_text(f'''{pkg_line}
+
+              service_kt = textwrap.dedent('''__PACKAGE__
 
           import android.app.Notification
           import android.app.NotificationChannel
           import android.app.NotificationManager
           import android.app.PendingIntent
+          import android.app.Service
+          import android.content.BroadcastReceiver
           import android.content.Context
+          import android.content.Intent
+          import android.content.IntentFilter
+          import android.content.pm.ServiceInfo
+          import android.graphics.Bitmap
+          import android.graphics.Canvas
           import android.graphics.Color
+          import android.graphics.Paint
+          import android.graphics.Rect
+          import android.graphics.Typeface
           import android.os.Build
+          import android.os.IBinder
           import android.os.SystemClock
           import android.widget.RemoteViews
           import androidx.core.app.NotificationCompat
+          import androidx.core.content.ContextCompat
+          import androidx.core.graphics.drawable.IconCompat
+          import org.json.JSONObject
+          import java.util.Calendar
+
+          class PrayerNotifService : Service() {
+              private val tickReceiver = object : BroadcastReceiver() {
+                  override fun onReceive(context: Context, intent: Intent?) {
+                      val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+                      if (!prefs.getBoolean("enabled", false)) {
+                          stopSelf()
+                          return
+                      }
+                      val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+                      nm.notify(NOTIF_ID, buildNotification(context))
+                  }
+              }
+
+              override fun onCreate() {
+                  super.onCreate()
+                  ContextCompat.registerReceiver(
+                      this,
+                      tickReceiver,
+                      IntentFilter(Intent.ACTION_TIME_TICK),
+                      ContextCompat.RECEIVER_NOT_EXPORTED
+                  )
+              }
+
+              override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+                  val prefs = getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+                  if (!prefs.getBoolean("enabled", false)) {
+                      stopSelf()
+                      return START_NOT_STICKY
+                  }
+                  val notif = buildNotification(this)
+                  if (Build.VERSION.SDK_INT >= 34) {
+                      startForeground(NOTIF_ID, notif, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
+                  } else {
+                      startForeground(NOTIF_ID, notif)
+                  }
+                  return START_STICKY
+              }
+
+              override fun onDestroy() {
+                  try {
+                      unregisterReceiver(tickReceiver)
+                  } catch (_: Exception) {}
+                  super.onDestroy()
+              }
+
+              override fun onBind(intent: Intent?): IBinder? = null
+
+              companion object {
+                  private const val PREFS_NAME = "risalet_prayer_notif_prefs"
+                  private const val NOTIF_CHANNEL_ID = "risalet_persistent_prayer_v5"
+                  private const val NOTIF_ID = 1001
+
+                  fun saveAndShow(
+                      context: Context,
+                      location: String,
+                      nextLabel: String,
+                      nextName: String,
+                      nextTime: String,
+                      remainingMs: Long,
+                      times: Map<String, String>
+                  ) {
+                      val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+                      prefs.edit()
+                          .putBoolean("enabled", true)
+                          .putString("location", location)
+                          .putString("times_json", JSONObject(times).toString())
+                          .apply()
+
+                      val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+                      val notif = buildNotification(context, nextLabel, nextName, nextTime, remainingMs)
+                      nm.notify(NOTIF_ID, notif)
+
+                      try {
+                          ContextCompat.startForegroundService(
+                              context,
+                              Intent(context, PrayerNotifService::class.java)
+                          )
+                      } catch (_: Exception) {}
+                  }
+
+                  fun cancel(context: Context) {
+                      context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+                          .edit()
+                          .putBoolean("enabled", false)
+                          .apply()
+                      try {
+                          context.stopService(Intent(context, PrayerNotifService::class.java))
+                      } catch (_: Exception) {}
+                      val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+                      nm.cancel(NOTIF_ID)
+                  }
+
+                  private fun dativePrayer(name: String): String = when (name) {
+                      "İmsak" -> "İmsağa"
+                      "Öğle" -> "Öğleye"
+                      "İkindi" -> "İkindiye"
+                      "Akşam" -> "Akşama"
+                      "Yatsı" -> "Yatsıya"
+                      else -> name
+                  }
+
+                  private fun createMinuteBitmap(minutes: Int): Bitmap {
+                      val size = 96
+                      val bmp = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+                      val canvas = Canvas(bmp)
+                      val text = minutes.toString()
+                      val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                          color = Color.WHITE
+                          typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+                          textSize = if (text.length == 1) 76f else 66f
+                      }
+                      val bounds = Rect()
+                      paint.getTextBounds(text, 0, text.length, bounds)
+                      val x = size / 2f - bounds.exactCenterX()
+                      val y = size / 2f - bounds.exactCenterY()
+                      canvas.drawText(text, x, y, paint)
+                      return bmp
+                  }
+
+                  fun buildNotification(
+                      context: Context,
+                      overrideNextLabel: String? = null,
+                      overrideNextName: String? = null,
+                      overrideNextTime: String? = null,
+                      overrideRemainingMs: Long? = null
+                  ): Notification {
+                      val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+                      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                          val ch = NotificationChannel(
+                              NOTIF_CHANNEL_ID,
+                              "Risalet Namaz Vakitleri",
+                              NotificationManager.IMPORTANCE_LOW
+                          )
+                          ch.setShowBadge(false)
+                          ch.lockscreenVisibility = Notification.VISIBILITY_SECRET
+                          nm.createNotificationChannel(ch)
+                      }
+
+                      val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+                      val location = prefs.getString("location", "") ?: ""
+                      val times = mutableMapOf<String, String>()
+                      val jsonStr = prefs.getString("times_json", null)
+                      if (jsonStr != null) {
+                          try {
+                              val obj = JSONObject(jsonStr)
+                              val it = obj.keys()
+                              while (it.hasNext()) {
+                                  val k = it.next()
+                                  times[k] = obj.optString(k, "--:--")
+                              }
+                          } catch (_: Exception) {}
+                      }
+
+                      var nextName = overrideNextName ?: ""
+                      var nextLabel = overrideNextLabel ?: ""
+                      var nextTime = overrideNextTime ?: ""
+                      var remainingMs = overrideRemainingMs ?: -1L
+
+                      if (remainingMs < 0L || nextName.isEmpty()) {
+                          val now = Calendar.getInstance()
+                          val prayerOrder = listOf("İmsak", "Öğle", "İkindi", "Akşam", "Yatsı")
+                          var foundCal: Calendar? = null
+                          for (p in prayerOrder) {
+                              val t = times[p] ?: continue
+                              val parts = t.split(":")
+                              if (parts.size != 2) continue
+                              val h = parts[0].toIntOrNull() ?: continue
+                              val m = parts[1].toIntOrNull() ?: continue
+                              val c = Calendar.getInstance().apply {
+                                  set(Calendar.HOUR_OF_DAY, h)
+                                  set(Calendar.MINUTE, m)
+                                  set(Calendar.SECOND, 0)
+                                  set(Calendar.MILLISECOND, 0)
+                              }
+                              if (c.after(now)) {
+                                  nextName = p
+                                  nextTime = t
+                                  foundCal = c
+                                  break
+                              }
+                          }
+                          if (foundCal == null) {
+                              val t = times["İmsak"] ?: "05:00"
+                              val parts = t.split(":")
+                              val h = parts.getOrNull(0)?.toIntOrNull() ?: 5
+                              val m = parts.getOrNull(1)?.toIntOrNull() ?: 0
+                              nextName = "İmsak"
+                              nextTime = t
+                              foundCal = Calendar.getInstance().apply {
+                                  add(Calendar.DAY_OF_YEAR, 1)
+                                  set(Calendar.HOUR_OF_DAY, h)
+                                  set(Calendar.MINUTE, m)
+                                  set(Calendar.SECOND, 0)
+                                  set(Calendar.MILLISECOND, 0)
+                              }
+                          }
+                          nextLabel = dativePrayer(nextName)
+                          remainingMs = (foundCal.timeInMillis - now.timeInMillis).coerceAtLeast(0L)
+                      }
+
+                      val rv = RemoteViews(context.packageName, R.layout.prayer_notification)
+                      rv.setTextViewText(R.id.tv_location, location)
+                      rv.setTextViewText(R.id.tv_next_label, nextLabel)
+                      val base = SystemClock.elapsedRealtime() + remainingMs.coerceAtLeast(0L)
+                      rv.setChronometer(R.id.tv_countdown, base, null, true)
+                      rv.setChronometerCountDown(R.id.tv_countdown, true)
+
+                      val keys = listOf("İmsak", "Güneş", "Öğle", "İkindi", "Akşam", "Yatsı")
+                      val labelIds = listOf(R.id.lbl_imsak, R.id.lbl_gunes, R.id.lbl_ogle, R.id.lbl_ikindi, R.id.lbl_aksam, R.id.lbl_yatsi)
+                      val timeIds = listOf(R.id.val_imsak, R.id.val_gunes, R.id.val_ogle, R.id.val_ikindi, R.id.val_aksam, R.id.val_yatsi)
+
+                      for (i in keys.indices) {
+                          val k = keys[i]
+                          rv.setTextViewText(timeIds[i], times[k] ?: "--:--")
+                          if (k == nextName) {
+                              val hl = Color.parseColor("#E8C468")
+                              rv.setTextColor(labelIds[i], hl)
+                              rv.setTextColor(timeIds[i], hl)
+                          }
+                      }
+
+                      val launchIntent = context.packageManager.getLaunchIntentForPackage(context.packageName)
+                      val pi = if (launchIntent != null) {
+                          PendingIntent.getActivity(
+                              context,
+                              0,
+                              launchIntent,
+                              PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+                          )
+                      } else null
+
+                      val minutesLeft = if (remainingMs > 0L) ((remainingMs + 59_999L) / 60_000L).toInt() else 0
+
+                      val builder = NotificationCompat.Builder(context, NOTIF_CHANNEL_ID)
+                          .setOngoing(true)
+                          .setAutoCancel(false)
+                          .setOnlyAlertOnce(true)
+                          .setShowWhen(false)
+                          .setVisibility(NotificationCompat.VISIBILITY_SECRET)
+                          .setSubText("$nextName:$nextTime")
+                          .setCustomContentView(rv)
+                          .setCustomBigContentView(rv)
+                          .setStyle(NotificationCompat.DecoratedCustomViewStyle())
+
+                      if (minutesLeft in 1..45) {
+                          builder.setSmallIcon(IconCompat.createWithBitmap(createMinuteBitmap(minutesLeft)))
+                      } else {
+                          builder.setSmallIcon(R.mipmap.ic_launcher)
+                      }
+
+                      if (pi != null) builder.setContentIntent(pi)
+                      return builder.build()
+                  }
+              }
+          }
+          ''').replace("__PACKAGE__", pkg_line)
+
+              (kt_path.parent / "PrayerNotifService.kt").write_text(service_kt, encoding="utf-8")
+
+              main_kt = textwrap.dedent('''__PACKAGE__
+
           import io.flutter.embedding.android.FlutterActivity
           import io.flutter.embedding.engine.FlutterEngine
           import io.flutter.plugin.common.MethodChannel
 
-          class MainActivity : FlutterActivity() {{
+          class MainActivity : FlutterActivity() {
               private val CHANNEL = "risalet/prayer_notif"
-              private val NOTIF_CHANNEL_ID = "risalet_persistent_prayer_v5"
-              private val NOTIF_ID = 1001
 
-              override fun configureFlutterEngine(flutterEngine: FlutterEngine) {{
+              override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
                   super.configureFlutterEngine(flutterEngine)
-                  MethodChannel(flutterEngine.dartExecutor.binaryMessenger, CHANNEL).setMethodCallHandler {{ call, result ->
-                      when (call.method) {{
-                          "showPrayerNotif" -> {{
+                  MethodChannel(flutterEngine.dartExecutor.binaryMessenger, CHANNEL).setMethodCallHandler { call, result ->
+                      when (call.method) {
+                          "showPrayerNotif" -> {
                               val location = call.argument<String>("location") ?: ""
                               val nextLabel = call.argument<String>("nextLabel") ?: ""
                               val nextName = call.argument<String>("nextName") ?: ""
                               val nextTime = call.argument<String>("nextTime") ?: ""
                               val remainingMs = call.argument<Number>("remainingMs")?.toLong() ?: 0L
                               val times = call.argument<Map<String, String>>("times") ?: emptyMap()
-                              showCustomPrayerNotification(location, nextLabel, nextName, nextTime, remainingMs, times)
+                              PrayerNotifService.saveAndShow(
+                                  this,
+                                  location,
+                                  nextLabel,
+                                  nextName,
+                                  nextTime,
+                                  remainingMs,
+                                  times
+                              )
                               result.success(null)
-                          }}
-                          "cancelPrayerNotif" -> {{
-                              val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-                              nm.cancel(NOTIF_ID)
+                          }
+                          "cancelPrayerNotif" -> {
+                              PrayerNotifService.cancel(this)
                               result.success(null)
-                          }}
+                          }
                           else -> result.notImplemented()
-                      }}
-                  }}
-              }}
+                      }
+                  }
+              }
+          }
+          ''').replace("__PACKAGE__", pkg_line)
 
-              private fun showCustomPrayerNotification(
-                  location: String,
-                  nextLabel: String,
-                  nextName: String,
-                  nextTime: String,
-                  remainingMs: Long,
-                  times: Map<String, String>
-              ) {{
-                  val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-                  if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {{
-                      val ch = NotificationChannel(
-                          NOTIF_CHANNEL_ID,
-                          "Risalet Namaz Vakitleri",
-                          NotificationManager.IMPORTANCE_LOW
-                      )
-                      ch.setShowBadge(false)
-                      ch.lockscreenVisibility = Notification.VISIBILITY_SECRET
-                      nm.createNotificationChannel(ch)
-                  }}
-
-                  val rv = RemoteViews(packageName, R.layout.prayer_notification)
-                  rv.setTextViewText(R.id.tv_location, location)
-                  rv.setTextViewText(R.id.tv_next_label, nextLabel)
-                  val base = SystemClock.elapsedRealtime() + remainingMs.coerceAtLeast(0L)
-                  rv.setChronometer(R.id.tv_countdown, base, null, true)
-                  rv.setChronometerCountDown(R.id.tv_countdown, true)
-
-                  val keys = listOf("İmsak", "Güneş", "Öğle", "İkindi", "Akşam", "Yatsı")
-                  val labelIds = listOf(R.id.lbl_imsak, R.id.lbl_gunes, R.id.lbl_ogle, R.id.lbl_ikindi, R.id.lbl_aksam, R.id.lbl_yatsi)
-                  val timeIds = listOf(R.id.val_imsak, R.id.val_gunes, R.id.val_ogle, R.id.val_ikindi, R.id.val_aksam, R.id.val_yatsi)
-
-                  for (i in keys.indices) {{
-                      val k = keys[i]
-                      rv.setTextViewText(timeIds[i], times[k] ?: "--:--")
-                      if (k == nextName) {{
-                          val hl = Color.parseColor("#E8C468")
-                          rv.setTextColor(labelIds[i], hl)
-                          rv.setTextColor(timeIds[i], hl)
-                      }}
-                  }}
-
-                  val launchIntent = packageManager.getLaunchIntentForPackage(packageName)
-                  val pi = if (launchIntent != null) {{
-                      PendingIntent.getActivity(
-                          this,
-                          0,
-                          launchIntent,
-                          PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-                      )
-                  }} else null
-
-                  val builder = NotificationCompat.Builder(this, NOTIF_CHANNEL_ID)
-                      .setSmallIcon(R.mipmap.ic_launcher)
-                      .setOngoing(true)
-                      .setAutoCancel(false)
-                      .setOnlyAlertOnce(true)
-                      .setShowWhen(false)
-                      .setVisibility(NotificationCompat.VISIBILITY_SECRET)
-                      .setSubText("$nextName:$nextTime")
-                      .setCustomContentView(rv)
-                      .setCustomBigContentView(rv)
-                      .setStyle(NotificationCompat.DecoratedCustomViewStyle())
-
-                  if (pi != null) builder.setContentIntent(pi)
-                  nm.notify(NOTIF_ID, builder.build())
-              }}
-          }}
-          ''', encoding="utf-8")
+              kt_path.write_text(main_kt, encoding="utf-8")
 
           # 5. Uygulama Logosu (logo.png / logo.jpg)
           candidates = ["logo.png", "logo.jpg", "logo.jpeg", "icon.png", "icon.jpg", "Logo.png"]
