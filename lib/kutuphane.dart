@@ -482,7 +482,7 @@ class _KutuphaneScreenState extends State<KutuphaneScreen> {
               fit: StackFit.expand,
               children: [
                 if (hasCover)
-                  Image.file(File(coverPath), fit: BoxFit.cover)
+                  Image.file(File(coverPath!), fit: BoxFit.cover)
                 else
                   Container(
                     margin: const EdgeInsets.fromLTRB(14, 10, 10, 10),
@@ -1094,4 +1094,3 @@ class _KutuphaneScreenState extends State<KutuphaneScreen> {
     );
   }
 }
-// KUTUPHANE DOSYASI SONU
