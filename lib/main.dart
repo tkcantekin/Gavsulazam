@@ -895,3 +895,874 @@ class _HomeScreenState extends State<HomeScreen> {
         ),
         const SizedBox(height: 14),
         Container(
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            color: s.cardColor,
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: const Color(0xFFE8E4DF)),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('Günün Namaz Vakitleri',
+                  style: s.getLatinStyle(size: 15, weight: FontWeight.w700)),
+              const SizedBox(height: 10),
+              GridView.count(
+                crossAxisCount: 3,
+                shrinkWrap: true,
+                physics: const NeverScrollableScrollPhysics(),
+                childAspectRatio: 1.55,
+                mainAxisSpacing: 8,
+                crossAxisSpacing: 8,
+                children: _times.entries.map((e) {
+                  final isNext = e.key == _nextPrayer;
+                  return Container(
+                    decoration: BoxDecoration(
+                      color: isNext
+                          ? s.secondaryColor.withValues(alpha: 0.25)
+                          : s.backgroundColor,
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(
+                        color: isNext
+                            ? s.secondaryColor
+                            : const Color(0xFFEAE6E1),
+                      ),
+                    ),
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Text(e.key,
+                            style: s.getLatinStyle(
+                                size: 12,
+                                weight:
+                                    isNext ? FontWeight.w700 : FontWeight.w500,
+                                color: s.textSecondary)),
+                        const SizedBox(height: 2),
+                        Text(e.value,
+                            style: s.getLatinStyle(
+                                size: 16,
+                                weight: FontWeight.w700,
+                                color: isNext ? s.primaryColor : s.textPrimary)),
+                      ],
+                    ),
+                  );
+                }).toList(),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 14),
+
+        // KUR'AN-I KERİM KARTI
+        InkWell(
+          onTap: () async {
+            await Navigator.push(
+              context,
+              MaterialPageRoute(builder: (_) => KuranScreen(settings: s)),
+            );
+            _loadKuranLastPage();
+          },
+          borderRadius: BorderRadius.circular(16),
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
+            decoration: BoxDecoration(
+              color: s.cardColor,
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(
+                color: s.secondaryColor.withValues(alpha: 0.7),
+                width: 1.2,
+              ),
+              boxShadow: const [
+                BoxShadow(
+                  color: Color(0x0A000000),
+                  blurRadius: 8,
+                  offset: Offset(0, 2),
+                ),
+              ],
+            ),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        s.getMenuTitle('kuran'),
+                        style: s.getLatinStyle(
+                          size: 19,
+                          weight: FontWeight.w800,
+                          color: s.primaryColor,
+                        ),
+                      ),
+                      const SizedBox(height: 3),
+                      Text(
+                        'Oku • Dinle',
+                        style: s.getLatinStyle(
+                          size: 13.5,
+                          weight: FontWeight.w600,
+                          color: s.textPrimary,
+                        ),
+                      ),
+                      const SizedBox(height: 3),
+                      Text(
+                        'Kaldığın Sayfa: $_kuranLastPage / 604',
+                        style: s.getLatinStyle(
+                          size: 12,
+                          color: s.textSecondary,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                Container(
+                  padding: const EdgeInsets.all(10),
+                  decoration: BoxDecoration(
+                    color: s.primaryColor.withValues(alpha: 0.1),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: s.buildMenuIcon('kuran',
+                      color: s.primaryColor, size: 22),
+                ),
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(height: 16),
+
+        Text('Bölümler',
+            style: s.getLatinStyle(size: 15, weight: FontWeight.w700)),
+        const SizedBox(height: 10),
+        GridView.count(
+          crossAxisCount: 2,
+          shrinkWrap: true,
+          physics: const NeverScrollableScrollPhysics(),
+          childAspectRatio: 1.55,
+          mainAxisSpacing: 10,
+          crossAxisSpacing: 10,
+          children: [
+            _moduleCard(
+              s: s,
+              menuKey: 'dua',
+              onTap: () => widget.onNavigate(1),
+            ),
+            _moduleCard(
+              s: s,
+              menuKey: 'zikir',
+              onTap: () => widget.onNavigate(2),
+            ),
+            _moduleCard(
+              s: s,
+              menuKey: 'salavat',
+              onTap: () => widget.onNavigate(3),
+            ),
+            _moduleCard(
+              s: s,
+              menuKey: 'kendin_ekle',
+              onTap: () => widget.onNavigate(4),
+            ),
+          ],
+        ),
+        const SizedBox(height: 10),
+
+        Row(
+          children: [
+            Expanded(
+              child: SizedBox(
+                height: 112,
+                child: _moduleCard(
+                  s: s,
+                  menuKey: 'esma_husna',
+                  onTap: () {
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) => EsmaListeEkrani(
+                          settings: s,
+                          baslik: s.getMenuTitle('esma_husna'),
+                          items: esmaulHusnaListesi,
+                          storageKey: 'esma_husna_bookmark',
+                          yanYanaDuzen: true,
+                        ),
+                      ),
+                    );
+                  },
+                ),
+              ),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: SizedBox(
+                height: 112,
+                child: _moduleCard(
+                  s: s,
+                  menuKey: 'esma_1001',
+                  onTap: () {
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) => EsmaListeEkrani(
+                          settings: s,
+                          baslik: s.getMenuTitle('esma_1001'),
+                          items: esma1001Listesi,
+                          storageKey: 'esma_1001_bookmark',
+                          yanYanaDuzen: false,
+                          is1001Esma: true,
+                        ),
+                      ),
+                    );
+                  },
+                ),
+              ),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+
+  Widget _moduleCard({
+    required AppSettings s,
+    required String menuKey,
+    required VoidCallback onTap,
+  }) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(14),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12),
+        decoration: BoxDecoration(
+          color: s.cardColor,
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: const Color(0xFFE8E4DF)),
+        ),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Container(
+              padding: const EdgeInsets.all(10),
+              decoration: BoxDecoration(
+                color: s.primaryColor.withValues(alpha: 0.1),
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: s.buildMenuIcon(menuKey, color: s.primaryColor, size: 24),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              s.getMenuTitle(menuKey),
+              textAlign: TextAlign.center,
+              maxLines: 2,
+              style: s.getLatinStyle(size: 14, weight: FontWeight.w700),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+// ==================== DUÂ / ZİKİR / SALAVAT EKRANI ====================
+class DuaZikirSalavatScreen extends StatefulWidget {
+  final AppSettings settings;
+  final String title;
+  final List<IcerikModel> items;
+
+  const DuaZikirSalavatScreen({
+    super.key,
+    required this.settings,
+    required this.title,
+    required this.items,
+  });
+
+  @override
+  State<DuaZikirSalavatScreen> createState() => _DuaZikirSalavatScreenState();
+}
+
+class _DuaZikirSalavatScreenState extends State<DuaZikirSalavatScreen> {
+  final ScrollController _scrollCtrl = ScrollController();
+  final Map<String, bool> _okundu = {};
+  final Map<int, BuildContext> _itemContexts = {};
+  int? _bookmarkedIndex;
+
+  String get _bookmarkKey => widget.items.isNotEmpty
+      ? 'kaldigim_yer_${widget.items.first.id}'
+      : 'kaldigim_yer_${widget.title}';
+
+  @override
+  void initState() {
+    super.initState();
+    _loadProgress();
+  }
+
+  @override
+  void dispose() {
+    _scrollCtrl.dispose();
+    super.dispose();
+  }
+
+  Future<void> _loadProgress() async {
+    final prefs = await SharedPreferences.getInstance();
+    for (final item in widget.items) {
+      _okundu[item.id] = prefs.getBool('${item.id}_okundu') ?? false;
+    }
+    final savedIdx = prefs.getInt(_bookmarkKey);
+    if (savedIdx != null && savedIdx >= 0 && savedIdx < widget.items.length) {
+      _bookmarkedIndex = savedIdx;
+    } else {
+      _bookmarkedIndex = null;
+    }
+    if (mounted) {
+      setState(() {});
+      if (_bookmarkedIndex != null && _bookmarkedIndex! > 0) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          _scrollToIndex(_bookmarkedIndex!);
+        });
+      }
+    }
+  }
+
+  Future<void> _toggleOkundu(String id, bool val) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool('${id}_okundu', val);
+    setState(() => _okundu[id] = val);
+  }
+
+  Future<void> _toggleBookmark(int index) async {
+    final prefs = await SharedPreferences.getInstance();
+    if (_bookmarkedIndex == index) {
+      await prefs.remove(_bookmarkKey);
+      setState(() => _bookmarkedIndex = null);
+    } else {
+      await prefs.setInt(_bookmarkKey, index);
+      setState(() => _bookmarkedIndex = index);
+    }
+  }
+
+  Future<void> _scrollToIndex(int targetIndex) async {
+    if (!mounted || !_scrollCtrl.hasClients || widget.items.isEmpty) return;
+    final clamped = targetIndex.clamp(0, widget.items.length - 1);
+
+    if (!_itemContexts.containsKey(clamped)) {
+      final estOffset = clamped * 260.0;
+      _scrollCtrl.jumpTo(
+        estOffset.clamp(0.0, _scrollCtrl.position.maxScrollExtent),
+      );
+      await WidgetsBinding.instance.endOfFrame;
+
+      for (int attempt = 0; attempt < 5; attempt++) {
+        if (!mounted || !_scrollCtrl.hasClients) return;
+        if (_itemContexts.containsKey(clamped) || _itemContexts.isEmpty) break;
+        final keys = _itemContexts.keys.toList()..sort();
+        final minIdx = keys.first;
+        final maxIdx = keys.last;
+        final currentPx = _scrollCtrl.offset;
+        if (clamped < minIdx) {
+          final avg = minIdx > 0 ? (currentPx / minIdx).clamp(80.0, 500.0) : 260.0;
+          _scrollCtrl.jumpTo(
+            (currentPx - (minIdx - clamped) * avg)
+                .clamp(0.0, _scrollCtrl.position.maxScrollExtent),
+          );
+        } else if (clamped > maxIdx) {
+          final avg = maxIdx > 0 ? (currentPx / maxIdx).clamp(80.0, 500.0) : 260.0;
+          _scrollCtrl.jumpTo(
+            (currentPx + (clamped - maxIdx) * avg)
+                .clamp(0.0, _scrollCtrl.position.maxScrollExtent),
+          );
+        }
+        await WidgetsBinding.instance.endOfFrame;
+      }
+    }
+
+    if (!mounted) return;
+    final ctx = _itemContexts[clamped];
+    if (ctx != null && ctx.mounted) {
+      await Scrollable.ensureVisible(
+        ctx,
+        alignment: 0.05,
+        duration: const Duration(milliseconds: 280),
+        curve: Curves.easeOut,
+      );
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final s = widget.settings;
+    return Column(
+      children: [
+        if (_bookmarkedIndex != null &&
+            _bookmarkedIndex! < widget.items.length)
+          InkWell(
+            onTap: () => _scrollToIndex(_bookmarkedIndex!),
+            child: Container(
+              width: double.infinity,
+              margin: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+              decoration: BoxDecoration(
+                color: s.primaryColor.withValues(alpha: 0.1),
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(
+                  color: s.primaryColor.withValues(alpha: 0.35),
+                ),
+              ),
+              child: Row(
+                children: [
+                  Icon(Icons.bookmark, color: s.primaryColor, size: 20),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      'Kaldığım Yer: ${_bookmarkedIndex! + 1}. ${widget.items[_bookmarkedIndex!].baslik}',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: s.getLatinStyle(
+                        size: 13.5,
+                        weight: FontWeight.w700,
+                        color: s.primaryColor,
+                      ),
+                    ),
+                  ),
+                  Text(
+                    'Git',
+                    style: s.getLatinStyle(
+                      size: 13,
+                      weight: FontWeight.w700,
+                      color: s.primaryColor,
+                    ),
+                  ),
+                  const SizedBox(width: 2),
+                  Icon(Icons.arrow_forward_ios,
+                      size: 13, color: s.primaryColor),
+                ],
+              ),
+            ),
+          ),
+        Expanded(
+          child: ListView.builder(
+            controller: _scrollCtrl,
+            padding: const EdgeInsets.all(16),
+            itemCount: widget.items.length,
+            itemBuilder: (_, i) {
+              final item = widget.items[i];
+              final isRead = _okundu[item.id] ?? false;
+              final isBookmarked = _bookmarkedIndex == i;
+
+              return _DuaItemTracker(
+                key: ValueKey('dua_${item.id}_$i'),
+                index: i,
+                registry: _itemContexts,
+                child: Container(
+                  margin: const EdgeInsets.only(bottom: 14),
+                  padding: const EdgeInsets.all(16),
+                  decoration: BoxDecoration(
+                    color: s.cardColor,
+                    borderRadius: BorderRadius.circular(16),
+                    border: Border.all(
+                      color: isBookmarked
+                          ? s.primaryColor
+                          : (isRead
+                              ? s.secondaryColor
+                              : const Color(0xFFE8E4DF)),
+                      width: isBookmarked ? 1.8 : (isRead ? 1.5 : 1),
+                    ),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              '${i + 1}. ${item.baslik}',
+                              style: s.getLatinStyle(
+                                size: 16,
+                                weight: FontWeight.w700,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 6),
+                          FilterChip(
+                            label: Text(isRead ? 'Okundu' : 'Okudum'),
+                            selected: isRead,
+                            selectedColor: s.secondaryColor,
+                            onSelected: (v) => _toggleOkundu(item.id, v),
+                          ),
+                          IconButton(
+                            tooltip: isBookmarked
+                                ? 'Kaldığım yer işaretini kaldır'
+                                : 'Kaldığım yer olarak işaretle',
+                            onPressed: () => _toggleBookmark(i),
+                            icon: Icon(
+                              isBookmarked
+                                  ? Icons.bookmark
+                                  : Icons.bookmark_border,
+                              color: isBookmarked
+                                  ? s.primaryColor
+                                  : s.textSecondary,
+                            ),
+                          ),
+                        ],
+                      ),
+                      if (item.arapca.isNotEmpty) ...[
+                        const SizedBox(height: 12),
+                        Text(
+                          item.arapca,
+                          textAlign: TextAlign.right,
+                          textDirection: TextDirection.rtl,
+                          style: s.getArabicStyle(),
+                        ),
+                      ],
+                      if (item.okunusu.isNotEmpty) ...[
+                        const SizedBox(height: 10),
+                        Text(
+                          item.okunusu,
+                          style: s.getLatinStyle(
+                            size: s.latinFontSize + 1,
+                            weight: FontWeight.w500,
+                          ),
+                        ),
+                      ],
+                      if (item.meal.isNotEmpty) ...[
+                        const SizedBox(height: 10),
+                        Text(
+                          item.meal,
+                          style: s.getLatinStyle(color: s.textSecondary),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+              );
+            },
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _DuaItemTracker extends StatefulWidget {
+  final int index;
+  final Map<int, BuildContext> registry;
+  final Widget child;
+
+  const _DuaItemTracker({
+    super.key,
+    required this.index,
+    required this.registry,
+    required this.child,
+  });
+
+  @override
+  State<_DuaItemTracker> createState() => _DuaItemTrackerState();
+}
+
+class _DuaItemTrackerState extends State<_DuaItemTracker> {
+  @override
+  void initState() {
+    super.initState();
+    widget.registry[widget.index] = context;
+  }
+
+  @override
+  void didUpdateWidget(covariant _DuaItemTracker oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.index != widget.index) {
+      oldWidget.registry.remove(oldWidget.index);
+    }
+    widget.registry[widget.index] = context;
+  }
+
+  @override
+  void dispose() {
+    if (widget.registry[widget.index] == context) {
+      widget.registry.remove(widget.index);
+    }
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.child;
+}
+
+// ==================== KENDİN EKLE BÖLÜMÜ ====================
+class KendinEkleScreen extends StatefulWidget {
+  final AppSettings settings;
+  final VoidCallback onGoHome;
+
+  const KendinEkleScreen({
+    super.key,
+    required this.settings,
+    required this.onGoHome,
+  });
+
+  @override
+  State<KendinEkleScreen> createState() => _KendinEkleScreenState();
+}
+
+class _KendinEkleScreenState extends State<KendinEkleScreen> {
+  List<Map<String, dynamic>> _notes = [];
+
+  @override
+  void initState() {
+    super.initState();
+    _loadNotes();
+  }
+
+  Future<void> _loadNotes() async {
+    final prefs = await SharedPreferences.getInstance();
+    final raw = prefs.getString('kendin_ekle_notes');
+    if (raw != null) {
+      setState(() {
+        _notes = List<Map<String, dynamic>>.from(jsonDecode(raw));
+      });
+    }
+  }
+
+  Future<void> _saveNotes() async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString('kendin_ekle_notes', jsonEncode(_notes));
+  }
+
+  Future<String> _copyToLocal(String sourcePath, String ext) async {
+    final dir = await getApplicationDocumentsDirectory();
+    final dest =
+        '${dir.path}/risalet_${DateTime.now().millisecondsSinceEpoch}.$ext';
+    await File(sourcePath).copy(dest);
+    return dest;
+  }
+
+  Future<void> _openEditor({int? editIndex}) async {
+    final existing = editIndex != null ? _notes[editIndex] : null;
+    final titleCtrl = TextEditingController(text: existing?['title'] ?? '');
+    final textCtrl = TextEditingController(text: existing?['text'] ?? '');
+    String? imagePath = existing?['imagePath'];
+    String? pdfPath = existing?['pdfPath'];
+
+    await showDialog(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDialogState) => AlertDialog(
+          title: Text(editIndex == null ? 'Yeni İçerik Ekle' : 'İçeriği Düzenle'),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                TextField(
+                  controller: titleCtrl,
+                  decoration: const InputDecoration(labelText: 'Başlık'),
+                ),
+                TextField(
+                  controller: textCtrl,
+                  maxLines: 3,
+                  decoration: const InputDecoration(labelText: 'Duâ / Not Metni'),
+                ),
+                const SizedBox(height: 12),
+                Row(
+                  children: [
+                    Expanded(
+                      child: OutlinedButton.icon(
+                        onPressed: () async {
+                          final picked = await ImagePicker()
+                              .pickImage(source: ImageSource.gallery);
+                          if (picked != null) {
+                            final saved =
+                                await _copyToLocal(picked.path, 'jpg');
+                            setDialogState(() => imagePath = saved);
+                          }
+                        },
+                        icon: const Icon(Icons.image),
+                        label: Text(imagePath == null ? 'Resim' : 'Seçildi'),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: OutlinedButton.icon(
+                        onPressed: () async {
+                          final result = await FilePicker.platform.pickFiles(
+                            type: FileType.custom,
+                            allowedExtensions: ['pdf'],
+                          );
+                          if (result != null && result.files.isNotEmpty) {
+                            final pickedPdf = result.files.first;
+                            if (pickedPdf.path != null) {
+                              final saved =
+                                  await _copyToLocal(pickedPdf.path!, 'pdf');
+                              setDialogState(() => pdfPath = saved);
+                            }
+                          }
+                        },
+                        icon: const Icon(Icons.picture_as_pdf),
+                        label: Text(pdfPath == null ? 'PDF' : 'Seçildi'),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+                onPressed: () => Navigator.pop(ctx),
+                child: const Text('İptal')),
+            ElevatedButton(
+              onPressed: () async {
+                final item = {
+                  'title': titleCtrl.text.trim().isEmpty
+                      ? 'Özel Not'
+                      : titleCtrl.text.trim(),
+                  'text': textCtrl.text.trim(),
+                  'imagePath': imagePath,
+                  'pdfPath': pdfPath,
+                  'okundu': existing?['okundu'] ?? false,
+                  'adet': existing?['adet'] ?? 0,
+                };
+                setState(() {
+                  if (editIndex == null) {
+                    _notes.add(item);
+                  } else {
+                    _notes[editIndex] = item;
+                  }
+                });
+                await _saveNotes();
+                if (ctx.mounted) Navigator.pop(ctx);
+              },
+              child: const Text('Kaydet'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final s = widget.settings;
+    return Scaffold(
+      backgroundColor: Colors.transparent,
+      floatingActionButton: FloatingActionButton.extended(
+        backgroundColor: s.primaryColor,
+        foregroundColor: Colors.white,
+        onPressed: () => _openEditor(),
+        icon: const Icon(Icons.add),
+        label: const Text('Kendin Ekle'),
+      ),
+      body: _notes.isEmpty
+          ? Center(
+              child: Text(
+                  'Henüz içerik eklenmedi.\nResim, PDF veya not ekleyin.',
+                  textAlign: TextAlign.center,
+                  style: s.getLatinStyle(color: s.textSecondary)),
+            )
+          : ListView.builder(
+              padding: const EdgeInsets.all(16),
+              itemCount: _notes.length,
+              itemBuilder: (_, i) {
+                final note = _notes[i];
+                final isRead = (note['okundu'] ?? false) as bool;
+                final count = (note['adet'] ?? 0) as int;
+
+                return Card(
+                  color: s.cardColor,
+                  margin: const EdgeInsets.only(bottom: 12),
+                  child: Padding(
+                    padding: const EdgeInsets.all(14),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            Expanded(
+                              child: Text(note['title'] ?? '',
+                                  style: s.getLatinStyle(
+                                      size: 16, weight: FontWeight.w700)),
+                            ),
+                            IconButton(
+                              tooltip: 'Düzenle',
+                              icon: Icon(Icons.edit, color: s.primaryColor),
+                              onPressed: () => _openEditor(editIndex: i),
+                            ),
+                            IconButton(
+                              tooltip: 'Sil',
+                              icon: const Icon(Icons.delete_outline,
+                                  color: Colors.red),
+                              onPressed: () async {
+                                setState(() => _notes.removeAt(i));
+                                await _saveNotes();
+                              },
+                            ),
+                          ],
+                        ),
+                        if ((note['text'] ?? '').isNotEmpty)
+                          Text(note['text'], style: s.getLatinStyle()),
+                        if (note['imagePath'] != null &&
+                            File(note['imagePath']).existsSync())
+                          Padding(
+                            padding: const EdgeInsets.only(top: 10),
+                            child: ClipRRect(
+                              borderRadius: BorderRadius.circular(10),
+                              child: Image.file(
+                                File(note['imagePath']),
+                                height: 180,
+                                width: double.infinity,
+                                fit: BoxFit.cover,
+                              ),
+                            ),
+                          ),
+                        if (note['pdfPath'] != null &&
+                            File(note['pdfPath']).existsSync())
+                          Padding(
+                            padding: const EdgeInsets.only(top: 10),
+                            child: OutlinedButton.icon(
+                              onPressed: () {
+                                Navigator.push(
+                                  context,
+                                  MaterialPageRoute(
+                                    builder: (_) => PdfReaderPage(
+                                      title: note['title'] ?? 'PDF',
+                                      pdfPath: note['pdfPath'],
+                                      onGoHome: widget.onGoHome,
+                                    ),
+                                  ),
+                                );
+                              },
+                              icon: const Icon(Icons.picture_as_pdf,
+                                  color: Colors.red),
+                              label: const Text('PDF Dosyasını Aç ve Oku'),
+                            ),
+                          ),
+                        const SizedBox(height: 10),
+                        Row(
+                          children: [
+                            FilterChip(
+                              label: Text(isRead ? 'Okundu' : 'Okudum'),
+                              selected: isRead,
+                              selectedColor: s.secondaryColor,
+                              onSelected: (v) async {
+                                setState(() => _notes[i]['okundu'] = v);
+                                await _saveNotes();
+                              },
+                            ),
+                            const SizedBox(width: 8),
+                            ElevatedButton.icon(
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: s.primaryColor,
+                                foregroundColor: Colors.white,
+                              ),
+                              onPressed: () async {
+                                setState(() => _notes[i]['adet'] = count + 1);
+                                await _saveNotes();
+                              },
+                              icon: const Icon(Icons.add, size: 18),
+                              label: Text('Adet ($count)'),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                );
+              },
+            ),
+    );
+  }
+}
+// MAIN DOSYASI SONU
