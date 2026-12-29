@@ -1,18 +1,20 @@
 import 'dart:convert';
 import 'dart:io';
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:path_provider/path_provider.dart';
+import 'ayarlar.dart';
 import 'okuyucu.dart';
 
 class KutuphaneScreen extends StatefulWidget {
+  final AppSettings settings;
   final VoidCallback onGoHome;
 
   const KutuphaneScreen({
     super.key,
+    required this.settings,
     required this.onGoHome,
   });
 
@@ -24,10 +26,12 @@ class _KutuphaneScreenState extends State<KutuphaneScreen> {
   final PageController _carouselCtrl = PageController(viewportFraction: 0.48);
   List<Map<String, dynamic>> _books = [];
   int _activeIndex = 0;
-  int _selectedTab = 0; // 0: Bütün eserler, 1: EPUB Kitaplar, 2: PDF Dosyalar
+  int _selectedTab = 0;
   bool _gridMode = true;
   bool _showSearch = false;
   String _searchQuery = '';
+
+  AppSettings get s => widget.settings;
 
   @override
   void initState() {
@@ -63,12 +67,12 @@ class _KutuphaneScreenState extends State<KutuphaneScreen> {
         headerBytes[1] == 0x50 &&
         headerBytes[2] == 0x44 &&
         headerBytes[3] == 0x46) {
-      return 'pdf'; // %PDF
+      return 'pdf';
     }
     if (headerBytes.length >= 2 &&
         headerBytes[0] == 0x50 &&
         headerBytes[1] == 0x4B) {
-      return 'epub'; // PK (ZIP/EPUB)
+      return 'epub';
     }
     final lower = fileName.toLowerCase();
     if (lower.endsWith('.epub')) return 'epub';
@@ -138,7 +142,6 @@ class _KutuphaneScreenState extends State<KutuphaneScreen> {
         if (parsed.chapters.isNotEmpty) {
           totalChapters = parsed.chapters.length;
         }
-        // Çok küçük simgeleri kapak olarak almamak için > 15 KB kontrolü
         if (parsed.coverBytes != null && parsed.coverBytes!.length > 15000) {
           final cPath = '${dir.path}/risalet_cover_${id}_0.jpg';
           await File(cPath).writeAsBytes(parsed.coverBytes!);
@@ -193,9 +196,7 @@ class _KutuphaneScreenState extends State<KutuphaneScreen> {
     await File(picked.path).copy(newCover);
 
     if (!mounted) return;
-    setState(() {
-      _books[index]['coverPath'] = newCover;
-    });
+    setState(() => _books[index]['coverPath'] = newCover);
     await _saveBooks();
   }
 
@@ -207,9 +208,7 @@ class _KutuphaneScreenState extends State<KutuphaneScreen> {
       } catch (_) {}
     }
     if (!mounted) return;
-    setState(() {
-      _books[index]['coverPath'] = null;
-    });
+    setState(() => _books[index]['coverPath'] = null);
     await _saveBooks();
   }
 
@@ -227,7 +226,7 @@ class _KutuphaneScreenState extends State<KutuphaneScreen> {
           final hasCover =
               currentCover != null && File(currentCover).existsSync();
           return AlertDialog(
-            backgroundColor: const Color(0xFFF3ECE0),
+            backgroundColor: s.cardColor,
             title: const Text('Kitap ve Kapak Düzenle'),
             content: SingleChildScrollView(
               child: Column(
@@ -245,8 +244,8 @@ class _KutuphaneScreenState extends State<KutuphaneScreen> {
                       Expanded(
                         child: OutlinedButton.icon(
                           style: OutlinedButton.styleFrom(
-                            foregroundColor: const Color(0xFF1F4E37),
-                            side: const BorderSide(color: Color(0xFF1F4E37)),
+                            foregroundColor: s.primaryColor,
+                            side: BorderSide(color: s.primaryColor),
                           ),
                           onPressed: () async {
                             await _pickCustomCover(index);
@@ -262,8 +261,8 @@ class _KutuphaneScreenState extends State<KutuphaneScreen> {
                         Expanded(
                           child: OutlinedButton.icon(
                             style: OutlinedButton.styleFrom(
-                              foregroundColor: const Color(0xFF8C2D2D),
-                              side: const BorderSide(color: Color(0xFF8C2D2D)),
+                              foregroundColor: Colors.red.shade700,
+                              side: BorderSide(color: Colors.red.shade700),
                             ),
                             onPressed: () async {
                               await _removeCustomCover(index);
@@ -296,7 +295,7 @@ class _KutuphaneScreenState extends State<KutuphaneScreen> {
                   child: const Text('İptal')),
               ElevatedButton(
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFF1F4E37),
+                  backgroundColor: s.primaryColor,
                   foregroundColor: Colors.white,
                 ),
                 onPressed: () async {
@@ -387,7 +386,7 @@ class _KutuphaneScreenState extends State<KutuphaneScreen> {
   void _openMoreMenu() {
     showModalBottomSheet(
       context: context,
-      backgroundColor: const Color(0xFFF3ECE0),
+      backgroundColor: s.cardColor,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
       ),
@@ -396,7 +395,7 @@ class _KutuphaneScreenState extends State<KutuphaneScreen> {
           mainAxisSize: MainAxisSize.min,
           children: [
             ListTile(
-              leading: const Icon(Icons.upload_file, color: Color(0xFF1F4E37)),
+              leading: Icon(Icons.upload_file, color: s.primaryColor),
               title: const Text('Yeni Kitap Yükle (.epub / .pdf)'),
               onTap: () {
                 Navigator.pop(ctx);
@@ -404,8 +403,7 @@ class _KutuphaneScreenState extends State<KutuphaneScreen> {
               },
             ),
             ListTile(
-              leading:
-                  const Icon(Icons.sort_by_alpha, color: Color(0xFF1F4E37)),
+              leading: Icon(Icons.sort_by_alpha, color: s.primaryColor),
               title: const Text('İsme göre sırala (A-Z)'),
               onTap: () {
                 Navigator.pop(ctx);
@@ -418,7 +416,7 @@ class _KutuphaneScreenState extends State<KutuphaneScreen> {
               },
             ),
             ListTile(
-              leading: const Icon(Icons.history, color: Color(0xFF1F4E37)),
+              leading: Icon(Icons.history, color: s.primaryColor),
               title: const Text('Son okunana göre sırala'),
               onTap: () {
                 Navigator.pop(ctx);
@@ -440,31 +438,15 @@ class _KutuphaneScreenState extends State<KutuphaneScreen> {
       double height = 210,
       bool showBookmarkRibbon = false}) {
     final palettes = [
-      (
-        const Color(0xFF13294B),
-        const Color(0xFFD4AF37),
-        const Color(0xFFF4E4B0)
-      ),
-      (
-        const Color(0xFFF7F3E8),
-        const Color(0xFF1F4E37),
-        const Color(0xFF2B251E)
-      ),
-      (
-        const Color(0xFF1F4E37),
-        const Color(0xFFD8B863),
-        const Color(0xFFFBF7EE)
-      ),
-      (
-        const Color(0xFF5D2126),
-        const Color(0xFFD8B863),
-        const Color(0xFFFBF7EE)
-      ),
+      (s.primaryColor, s.secondaryColor, const Color(0xFFFBF7EE)),
+      (const Color(0xFF0B2239), s.secondaryColor, const Color(0xFFF4E4B0)),
+      (s.cardColor, s.primaryColor, s.textPrimary),
+      (const Color(0xFF5D2126), s.secondaryColor, const Color(0xFFFBF7EE)),
     ];
     final palette = palettes[colorIdx % palettes.length];
     final coverPath = book['coverPath'] as String?;
     final hasCover = coverPath != null && File(coverPath).existsSync();
-    final isLight = colorIdx % palettes.length == 1;
+    final isLight = colorIdx % palettes.length == 2;
 
     return Stack(
       clipBehavior: Clip.none,
@@ -480,7 +462,7 @@ class _KutuphaneScreenState extends State<KutuphaneScreen> {
               topRight: Radius.circular(14),
               bottomRight: Radius.circular(14),
             ),
-            border: isLight ? Border.all(color: const Color(0xFFDDD4C1)) : null,
+            border: isLight ? Border.all(color: const Color(0xFFE0D9CC)) : null,
             boxShadow: const [
               BoxShadow(
                 color: Color(0x28000000),
@@ -529,9 +511,9 @@ class _KutuphaneScreenState extends State<KutuphaneScreen> {
                               textAlign: TextAlign.center,
                               maxLines: 3,
                               overflow: TextOverflow.ellipsis,
-                              style: GoogleFonts.lora(
-                                fontSize: width * 0.098,
-                                fontWeight: FontWeight.w700,
+                              style: s.getLatinStyle(
+                                size: width * 0.095,
+                                weight: FontWeight.w700,
                                 color: isLight ? palette.$3 : palette.$2,
                               ),
                             ),
@@ -544,8 +526,8 @@ class _KutuphaneScreenState extends State<KutuphaneScreen> {
                                 textAlign: TextAlign.center,
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
-                                style: GoogleFonts.inter(
-                                  fontSize: width * 0.065,
+                                style: s.getLatinStyle(
+                                  size: width * 0.065,
                                   color: palette.$3.withValues(alpha: 0.78),
                                 ),
                               ),
@@ -589,10 +571,10 @@ class _KutuphaneScreenState extends State<KutuphaneScreen> {
             child: Container(
               width: 14,
               height: 22,
-              decoration: const BoxDecoration(
-                color: Color(0xFF1F4E37),
+              decoration: BoxDecoration(
+                color: s.primaryColor,
                 borderRadius:
-                    BorderRadius.vertical(bottom: Radius.circular(3)),
+                    const BorderRadius.vertical(bottom: Radius.circular(3)),
               ),
             ),
           ),
@@ -610,12 +592,10 @@ class _KutuphaneScreenState extends State<KutuphaneScreen> {
           children: [
             Text(
               label,
-              style: GoogleFonts.inter(
-                fontSize: 15,
-                fontWeight: active ? FontWeight.w700 : FontWeight.w500,
-                color: active
-                    ? const Color(0xFF2B251E)
-                    : const Color(0xFF7B7266),
+              style: s.getLatinStyle(
+                size: 15,
+                weight: active ? FontWeight.w700 : FontWeight.w500,
+                color: active ? s.textPrimary : s.textSecondary,
               ),
             ),
             const SizedBox(height: 6),
@@ -623,7 +603,7 @@ class _KutuphaneScreenState extends State<KutuphaneScreen> {
               height: 2.5,
               width: active ? 48 : 0,
               decoration: BoxDecoration(
-                color: const Color(0xFF1F4E37),
+                color: s.primaryColor,
                 borderRadius: BorderRadius.circular(2),
               ),
             ),
@@ -677,9 +657,9 @@ class _KutuphaneScreenState extends State<KutuphaneScreen> {
     final totCh = ((featured?['totalChapters'] as int?) ?? 1).clamp(1, 9999);
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF3ECE0),
+      backgroundColor: s.backgroundColor,
       floatingActionButton: FloatingActionButton.extended(
-        backgroundColor: const Color(0xFF1F4E37),
+        backgroundColor: s.primaryColor,
         foregroundColor: Colors.white,
         onPressed: _addBook,
         icon: const Icon(Icons.add),
@@ -695,17 +675,17 @@ class _KutuphaneScreenState extends State<KutuphaneScreen> {
                   Row(
                     children: [
                       IconButton(
-                        icon: const Icon(Icons.arrow_back_ios_new,
-                            size: 20, color: Color(0xFF2B251E)),
+                        icon: Icon(Icons.arrow_back_ios_new,
+                            size: 20, color: s.textPrimary),
                         onPressed: widget.onGoHome,
                       ),
                       Expanded(
                         child: Text(
                           'Kütüphane',
-                          style: GoogleFonts.lora(
-                            fontSize: 28,
-                            fontWeight: FontWeight.w600,
-                            color: const Color(0xFF2B251E),
+                          style: s.getLatinStyle(
+                            size: 26,
+                            weight: FontWeight.w700,
+                            color: s.primaryColor,
                           ),
                         ),
                       ),
@@ -713,7 +693,7 @@ class _KutuphaneScreenState extends State<KutuphaneScreen> {
                         icon: Icon(
                           _showSearch ? Icons.close : Icons.search,
                           size: 25,
-                          color: const Color(0xFF2B251E),
+                          color: s.textPrimary,
                         ),
                         onPressed: () => setState(() {
                           _showSearch = !_showSearch;
@@ -721,8 +701,8 @@ class _KutuphaneScreenState extends State<KutuphaneScreen> {
                         }),
                       ),
                       IconButton(
-                        icon: const Icon(Icons.more_horiz,
-                            size: 26, color: Color(0xFF2B251E)),
+                        icon: Icon(Icons.more_horiz,
+                            size: 26, color: s.textPrimary),
                         onPressed: _openMoreMenu,
                       ),
                     ],
@@ -736,11 +716,11 @@ class _KutuphaneScreenState extends State<KutuphaneScreen> {
                           hintText: 'Kitap veya yazar ara...',
                           prefixIcon: const Icon(Icons.search),
                           filled: true,
-                          fillColor: const Color(0xFFFBF7EE),
+                          fillColor: s.cardColor,
                           border: OutlineInputBorder(
                             borderRadius: BorderRadius.circular(14),
                             borderSide:
-                                const BorderSide(color: Color(0xFFE2D8C5)),
+                                const BorderSide(color: Color(0xFFE8E4DF)),
                           ),
                         ),
                         onChanged: (v) => setState(() => _searchQuery = v),
@@ -757,36 +737,37 @@ class _KutuphaneScreenState extends State<KutuphaneScreen> {
                 child: Container(
                   padding: const EdgeInsets.all(24),
                   decoration: BoxDecoration(
-                    color: const Color(0xFFF9F4EA),
+                    color: s.cardColor,
                     borderRadius: BorderRadius.circular(22),
-                    border: Border.all(color: const Color(0xFFE2D8C5)),
+                    border: Border.all(
+                        color: s.secondaryColor.withValues(alpha: 0.6)),
                   ),
                   child: Column(
                     children: [
-                      const Icon(Icons.menu_book_rounded,
-                          size: 56, color: Color(0xFF1F4E37)),
+                      Icon(Icons.menu_book_rounded,
+                          size: 56, color: s.primaryColor),
                       const SizedBox(height: 14),
                       Text(
                         'Kütüphaneniz Henüz Boş',
-                        style: GoogleFonts.lora(
-                          fontSize: 22,
-                          fontWeight: FontWeight.w700,
-                          color: const Color(0xFF2B251E),
+                        style: s.getLatinStyle(
+                          size: 21,
+                          weight: FontWeight.w700,
+                          color: s.textPrimary,
                         ),
                       ),
                       const SizedBox(height: 8),
                       Text(
                         'Cihazınızdaki .EPUB veya .PDF kitapları yükleyip rahlede okuyun; kaldığınız bölüm, yer işaretleri ve notlarınız otomatik kaydedilsin.',
                         textAlign: TextAlign.center,
-                        style: GoogleFonts.inter(
-                          fontSize: 13.5,
-                          color: const Color(0xFF6B6257),
+                        style: s.getLatinStyle(
+                          size: 13.5,
+                          color: s.textSecondary,
                         ),
                       ),
                       const SizedBox(height: 18),
                       ElevatedButton.icon(
                         style: ElevatedButton.styleFrom(
-                          backgroundColor: const Color(0xFF1F4E37),
+                          backgroundColor: s.primaryColor,
                           foregroundColor: Colors.white,
                           padding: const EdgeInsets.symmetric(
                               horizontal: 24, vertical: 13),
@@ -809,11 +790,10 @@ class _KutuphaneScreenState extends State<KutuphaneScreen> {
                   const SizedBox(height: 6),
                   Text(
                     'RAHLEDE  •  TÜM KİTAPLAR  ${_activeIndex + 1} / ${_books.length}',
-                    style: GoogleFonts.inter(
-                      fontSize: 12,
-                      letterSpacing: 1.2,
-                      fontWeight: FontWeight.w700,
-                      color: const Color(0xFF1F4E37),
+                    style: s.getLatinStyle(
+                      size: 12,
+                      weight: FontWeight.w700,
+                      color: s.primaryColor,
                     ),
                   ),
                   const SizedBox(height: 14),
@@ -850,19 +830,19 @@ class _KutuphaneScreenState extends State<KutuphaneScreen> {
                           textAlign: TextAlign.center,
                           maxLines: 2,
                           overflow: TextOverflow.ellipsis,
-                          style: GoogleFonts.lora(
-                            fontSize: 23,
-                            fontWeight: FontWeight.w600,
-                            color: const Color(0xFF2B251E),
+                          style: s.getLatinStyle(
+                            size: 22,
+                            weight: FontWeight.w700,
+                            color: s.textPrimary,
                           ),
                         ),
                         const SizedBox(height: 4),
                         Text(
                           featured['author'] ?? '',
                           textAlign: TextAlign.center,
-                          style: GoogleFonts.inter(
-                            fontSize: 14.5,
-                            color: const Color(0xFF6B6257),
+                          style: s.getLatinStyle(
+                            size: 14.5,
+                            color: s.textSecondary,
                           ),
                         ),
                         const SizedBox(height: 14),
@@ -874,17 +854,18 @@ class _KutuphaneScreenState extends State<KutuphaneScreen> {
                                 child: LinearProgressIndicator(
                                   value: (curCh / totCh).clamp(0.05, 1.0),
                                   minHeight: 4,
-                                  backgroundColor: const Color(0xFFE0D6C3),
-                                  color: const Color(0xFF1F4E37),
+                                  backgroundColor:
+                                      s.secondaryColor.withValues(alpha: 0.25),
+                                  color: s.primaryColor,
                                 ),
                               ),
                             ),
                             const SizedBox(width: 12),
                             Text(
                               '$curCh / $totCh ${featured['ext'] == 'epub' ? 'bölüm' : 'sayfa'}',
-                              style: GoogleFonts.inter(
-                                fontSize: 12.5,
-                                color: const Color(0xFF6B6257),
+                              style: s.getLatinStyle(
+                                size: 12.5,
+                                color: s.textSecondary,
                               ),
                             ),
                           ],
@@ -892,7 +873,7 @@ class _KutuphaneScreenState extends State<KutuphaneScreen> {
                         const SizedBox(height: 16),
                         ElevatedButton(
                           style: ElevatedButton.styleFrom(
-                            backgroundColor: const Color(0xFF1F4E37),
+                            backgroundColor: s.primaryColor,
                             foregroundColor: Colors.white,
                             padding: const EdgeInsets.symmetric(
                                 horizontal: 28, vertical: 13),
@@ -905,9 +886,10 @@ class _KutuphaneScreenState extends State<KutuphaneScreen> {
                             children: [
                               Text(
                                 'Devam et',
-                                style: GoogleFonts.inter(
-                                    fontSize: 15.5,
-                                    fontWeight: FontWeight.w700),
+                                style: s.getLatinStyle(
+                                    size: 15.5,
+                                    weight: FontWeight.w700,
+                                    color: Colors.white),
                               ),
                               const SizedBox(width: 8),
                               const Icon(Icons.arrow_forward, size: 18),
@@ -939,9 +921,9 @@ class _KutuphaneScreenState extends State<KutuphaneScreen> {
                           children: [
                             Text(
                               '${filtered.length} eser',
-                              style: GoogleFonts.inter(
-                                fontSize: 13.5,
-                                color: const Color(0xFF6B6257),
+                              style: s.getLatinStyle(
+                                size: 13.5,
+                                color: s.textSecondary,
                               ),
                             ),
                             const Spacer(),
@@ -950,8 +932,8 @@ class _KutuphaneScreenState extends State<KutuphaneScreen> {
                                 Icons.grid_view_outlined,
                                 size: 21,
                                 color: _gridMode
-                                    ? const Color(0xFF1F4E37)
-                                    : const Color(0xFF7B7266),
+                                    ? s.primaryColor
+                                    : s.textSecondary,
                               ),
                               onPressed: () => setState(() => _gridMode = true),
                             ),
@@ -960,8 +942,8 @@ class _KutuphaneScreenState extends State<KutuphaneScreen> {
                                 Icons.view_agenda_outlined,
                                 size: 21,
                                 color: !_gridMode
-                                    ? const Color(0xFF1F4E37)
-                                    : const Color(0xFF7B7266),
+                                    ? s.primaryColor
+                                    : s.textSecondary,
                               ),
                               onPressed: () =>
                                   setState(() => _gridMode = false),
@@ -970,10 +952,10 @@ class _KutuphaneScreenState extends State<KutuphaneScreen> {
                         ),
                         Text(
                           'Cihazda',
-                          style: GoogleFonts.lora(
-                            fontSize: 25,
-                            fontWeight: FontWeight.w600,
-                            color: const Color(0xFF2B251E),
+                          style: s.getLatinStyle(
+                            size: 24,
+                            weight: FontWeight.w700,
+                            color: s.textPrimary,
                           ),
                         ),
                         const SizedBox(height: 12),
@@ -1025,17 +1007,17 @@ class _KutuphaneScreenState extends State<KutuphaneScreen> {
                                     book['title'] ?? 'Kitap',
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
-                                    style: GoogleFonts.lora(
-                                      fontSize: 15,
-                                      fontWeight: FontWeight.w700,
-                                      color: const Color(0xFF2B251E),
+                                    style: s.getLatinStyle(
+                                      size: 15,
+                                      weight: FontWeight.w700,
+                                      color: s.textPrimary,
                                     ),
                                   ),
                                 ),
                                 PopupMenuButton<String>(
                                   padding: EdgeInsets.zero,
-                                  icon: const Icon(Icons.more_vert,
-                                      size: 18, color: Color(0xFF6B6257)),
+                                  icon: Icon(Icons.more_vert,
+                                      size: 18, color: s.textSecondary),
                                   onSelected: (v) =>
                                       _handleBookMenu(v, origIndex),
                                   itemBuilder: (_) => _bookMenuItems(book),
@@ -1044,9 +1026,9 @@ class _KutuphaneScreenState extends State<KutuphaneScreen> {
                             ),
                             Text(
                               '$ch / $tot ${book['ext'] == 'epub' ? 'bölüm' : 'sayfa'}',
-                              style: GoogleFonts.inter(
-                                fontSize: 12,
-                                color: const Color(0xFF6B6257),
+                              style: s.getLatinStyle(
+                                size: 12,
+                                color: s.textSecondary,
                               ),
                             ),
                           ],
@@ -1069,11 +1051,11 @@ class _KutuphaneScreenState extends State<KutuphaneScreen> {
                       final tot =
                           ((book['totalChapters'] as int?) ?? 1).clamp(1, 9999);
                       return Card(
-                        color: const Color(0xFFFBF7EE),
+                        color: s.cardColor,
                         margin: const EdgeInsets.only(bottom: 12),
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(16),
-                          side: const BorderSide(color: Color(0xFFE2D8C5)),
+                          side: const BorderSide(color: Color(0xFFE8E4DF)),
                         ),
                         child: ListTile(
                           contentPadding: const EdgeInsets.all(10),
@@ -1087,13 +1069,13 @@ class _KutuphaneScreenState extends State<KutuphaneScreen> {
                           ),
                           title: Text(
                             book['title'] ?? 'Kitap',
-                            style: GoogleFonts.lora(
-                                fontSize: 16, fontWeight: FontWeight.w700),
+                            style: s.getLatinStyle(
+                                size: 16, weight: FontWeight.w700),
                           ),
                           subtitle: Text(
                             '${book['author'] ?? ''} • $ch / $tot ${book['ext'] == 'epub' ? 'bölüm' : 'sayfa'}',
-                            style: GoogleFonts.inter(
-                                fontSize: 12.5, color: const Color(0xFF6B6257)),
+                            style: s.getLatinStyle(
+                                size: 12.5, color: s.textSecondary),
                           ),
                           trailing: PopupMenuButton<String>(
                             onSelected: (v) => _handleBookMenu(v, origIndex),
