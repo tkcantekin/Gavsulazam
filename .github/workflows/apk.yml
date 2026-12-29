@@ -95,7 +95,203 @@ jobs:
               rg += '\nsubprojects {\n    tasks.configureEach {\n        if (name.contains("lint", ignoreCase = true)) {\n            enabled = false\n        }\n    }\n}\n'
               root_kts.write_text(rg, encoding="utf-8")
 
-          # 4. Uygulama Logosu (logo.png / logo.jpg)
+          # 4. Ozel Vakit Bildirimi Layout (RemoteViews) ve MainActivity.kt
+          res_dir = Path("android/app/src/main/res")
+          layout_dir = res_dir / "layout"
+          layout_dir.mkdir(parents=True, exist_ok=True)
+          (layout_dir / "prayer_notification.xml").write_text('''<?xml version="1.0" encoding="utf-8"?>
+          <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+              android:layout_width="match_parent"
+              android:layout_height="wrap_content"
+              android:orientation="vertical"
+              android:paddingTop="1dp"
+              android:paddingBottom="1dp">
+
+              <LinearLayout
+                  android:layout_width="match_parent"
+                  android:layout_height="wrap_content"
+                  android:orientation="horizontal"
+                  android:gravity="center_vertical"
+                  android:paddingBottom="3dp">
+
+                  <TextView
+                      android:id="@+id/tv_location"
+                      style="@android:style/TextAppearance.Material.Notification.Title"
+                      android:layout_width="0dp"
+                      android:layout_height="wrap_content"
+                      android:layout_weight="1"
+                      android:singleLine="true"
+                      android:ellipsize="end"
+                      android:textSize="13sp"
+                      android:textStyle="bold" />
+
+                  <TextView
+                      android:id="@+id/tv_next_label"
+                      style="@android:style/TextAppearance.Material.Notification.Title"
+                      android:layout_width="wrap_content"
+                      android:layout_height="wrap_content"
+                      android:singleLine="true"
+                      android:textSize="13sp"
+                      android:textStyle="bold"
+                      android:paddingEnd="5dp" />
+
+                  <Chronometer
+                      android:id="@+id/tv_countdown"
+                      style="@android:style/TextAppearance.Material.Notification.Title"
+                      android:layout_width="wrap_content"
+                      android:layout_height="wrap_content"
+                      android:singleLine="true"
+                      android:textSize="13sp"
+                      android:textStyle="bold" />
+              </LinearLayout>
+
+              <LinearLayout
+                  android:layout_width="match_parent"
+                  android:layout_height="wrap_content"
+                  android:orientation="horizontal">
+                  <TextView android:id="@+id/lbl_imsak" style="@android:style/TextAppearance.Material.Notification.Info" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:gravity="center" android:singleLine="true" android:textSize="10.5sp" android:text="İmsak" />
+                  <TextView android:id="@+id/lbl_gunes" style="@android:style/TextAppearance.Material.Notification.Info" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:gravity="center" android:singleLine="true" android:textSize="10.5sp" android:text="Güneş" />
+                  <TextView android:id="@+id/lbl_ogle" style="@android:style/TextAppearance.Material.Notification.Info" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:gravity="center" android:singleLine="true" android:textSize="10.5sp" android:text="Öğle" />
+                  <TextView android:id="@+id/lbl_ikindi" style="@android:style/TextAppearance.Material.Notification.Info" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:gravity="center" android:singleLine="true" android:textSize="10.5sp" android:text="İkindi" />
+                  <TextView android:id="@+id/lbl_aksam" style="@android:style/TextAppearance.Material.Notification.Info" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:gravity="center" android:singleLine="true" android:textSize="10.5sp" android:text="Akşam" />
+                  <TextView android:id="@+id/lbl_yatsi" style="@android:style/TextAppearance.Material.Notification.Info" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:gravity="center" android:singleLine="true" android:textSize="10.5sp" android:text="Yatsı" />
+              </LinearLayout>
+
+              <LinearLayout
+                  android:layout_width="match_parent"
+                  android:layout_height="wrap_content"
+                  android:orientation="horizontal"
+                  android:paddingTop="1dp">
+                  <TextView android:id="@+id/val_imsak" style="@android:style/TextAppearance.Material.Notification.Info" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:gravity="center" android:singleLine="true" android:textSize="11sp" android:textStyle="bold" />
+                  <TextView android:id="@+id/val_gunes" style="@android:style/TextAppearance.Material.Notification.Info" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:gravity="center" android:singleLine="true" android:textSize="11sp" android:textStyle="bold" />
+                  <TextView android:id="@+id/val_ogle" style="@android:style/TextAppearance.Material.Notification.Info" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:gravity="center" android:singleLine="true" android:textSize="11sp" android:textStyle="bold" />
+                  <TextView android:id="@+id/val_ikindi" style="@android:style/TextAppearance.Material.Notification.Info" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:gravity="center" android:singleLine="true" android:textSize="11sp" android:textStyle="bold" />
+                  <TextView android:id="@+id/val_aksam" style="@android:style/TextAppearance.Material.Notification.Info" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:gravity="center" android:singleLine="true" android:textSize="11sp" android:textStyle="bold" />
+                  <TextView android:id="@+id/val_yatsi" style="@android:style/TextAppearance.Material.Notification.Info" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:gravity="center" android:singleLine="true" android:textSize="11sp" android:textStyle="bold" />
+              </LinearLayout>
+          </LinearLayout>
+          ''', encoding="utf-8")
+
+          kt_files = list(Path("android/app/src/main/kotlin").rglob("MainActivity.kt"))
+          if kt_files:
+              kt_path = kt_files[0]
+              pkg_line = "package com.risalet.app.risalet"
+              for ln in kt_path.read_text(encoding="utf-8").splitlines():
+                  if ln.startswith("package "):
+                      pkg_line = ln
+                      break
+              kt_path.write_text(f'''{pkg_line}
+
+          import android.app.NotificationChannel
+          import android.app.NotificationManager
+          import android.app.PendingIntent
+          import android.content.Context
+          import android.graphics.Color
+          import android.os.Build
+          import android.os.SystemClock
+          import android.widget.RemoteViews
+          import androidx.core.app.NotificationCompat
+          import io.flutter.embedding.android.FlutterActivity
+          import io.flutter.embedding.engine.FlutterEngine
+          import io.flutter.plugin.common.MethodChannel
+
+          class MainActivity : FlutterActivity() {{
+              private val CHANNEL = "risalet/prayer_notif"
+              private val NOTIF_CHANNEL_ID = "risalet_persistent_prayer_v4"
+              private val NOTIF_ID = 1001
+
+              override fun configureFlutterEngine(flutterEngine: FlutterEngine) {{
+                  super.configureFlutterEngine(flutterEngine)
+                  MethodChannel(flutterEngine.dartExecutor.binaryMessenger, CHANNEL).setMethodCallHandler {{ call, result ->
+                      when (call.method) {{
+                          "showPrayerNotif" -> {{
+                              val location = call.argument<String>("location") ?: ""
+                              val nextLabel = call.argument<String>("nextLabel") ?: ""
+                              val nextName = call.argument<String>("nextName") ?: ""
+                              val nextTime = call.argument<String>("nextTime") ?: ""
+                              val remainingMs = call.argument<Number>("remainingMs")?.toLong() ?: 0L
+                              val times = call.argument<Map<String, String>>("times") ?: emptyMap()
+                              showCustomPrayerNotification(location, nextLabel, nextName, nextTime, remainingMs, times)
+                              result.success(null)
+                          }}
+                          "cancelPrayerNotif" -> {{
+                              val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+                              nm.cancel(NOTIF_ID)
+                              result.success(null)
+                          }}
+                          else -> result.notImplemented()
+                      }}
+                  }}
+              }}
+
+              private fun showCustomPrayerNotification(
+                  location: String,
+                  nextLabel: String,
+                  nextName: String,
+                  nextTime: String,
+                  remainingMs: Long,
+                  times: Map<String, String>
+              ) {{
+                  val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+                  if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {{
+                      val ch = NotificationChannel(
+                          NOTIF_CHANNEL_ID,
+                          "Risalet Namaz Vakitleri",
+                          NotificationManager.IMPORTANCE_LOW
+                      )
+                      ch.setShowBadge(false)
+                      nm.createNotificationChannel(ch)
+                  }}
+
+                  val rv = RemoteViews(packageName, R.layout.prayer_notification)
+                  rv.setTextViewText(R.id.tv_location, location)
+                  rv.setTextViewText(R.id.tv_next_label, nextLabel)
+                  val base = SystemClock.elapsedRealtime() + remainingMs.coerceAtLeast(0L)
+                  rv.setChronometer(R.id.tv_countdown, base, null, true)
+                  rv.setChronometerCountDown(R.id.tv_countdown, true)
+
+                  val keys = listOf("İmsak", "Güneş", "Öğle", "İkindi", "Akşam", "Yatsı")
+                  val labelIds = listOf(R.id.lbl_imsak, R.id.lbl_gunes, R.id.lbl_ogle, R.id.lbl_ikindi, R.id.lbl_aksam, R.id.lbl_yatsi)
+                  val timeIds = listOf(R.id.val_imsak, R.id.val_gunes, R.id.val_ogle, R.id.val_ikindi, R.id.val_aksam, R.id.val_yatsi)
+
+                  for (i in keys.indices) {{
+                      val k = keys[i]
+                      rv.setTextViewText(timeIds[i], times[k] ?: "--:--")
+                      if (k == nextName) {{
+                          val hl = Color.parseColor("#FF7A45")
+                          rv.setTextColor(labelIds[i], hl)
+                          rv.setTextColor(timeIds[i], hl)
+                      }}
+                  }}
+
+                  val launchIntent = packageManager.getLaunchIntentForPackage(packageName)
+                  val pi = if (launchIntent != null) {{
+                      PendingIntent.getActivity(
+                          this,
+                          0,
+                          launchIntent,
+                          PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+                      )
+                  }} else null
+
+                  val builder = NotificationCompat.Builder(this, NOTIF_CHANNEL_ID)
+                      .setSmallIcon(R.mipmap.ic_launcher)
+                      .setOngoing(true)
+                      .setAutoCancel(false)
+                      .setOnlyAlertOnce(true)
+                      .setShowWhen(false)
+                      .setSubText("$nextName:$nextTime")
+                      .setCustomContentView(rv)
+                      .setCustomBigContentView(rv)
+                      .setStyle(NotificationCompat.DecoratedCustomViewStyle())
+
+                  if (pi != null) builder.setContentIntent(pi)
+                  nm.notify(NOTIF_ID, builder.build())
+              }}
+          }}
+          ''', encoding="utf-8")
+
+          # 5. Uygulama Logosu (logo.png / logo.jpg)
           candidates = ["logo.png", "logo.jpg", "logo.jpeg", "icon.png", "icon.jpg", "Logo.png"]
           logo_src = None
           for c in candidates:
@@ -105,7 +301,6 @@ jobs:
                   break
 
           if logo_src:
-              print(f"Logo bulundu: {logo_src}")
               img = Image.open(logo_src).convert("RGBA")
               img.thumbnail((768, 768), Image.Resampling.LANCZOS)
               w, h = img.size
@@ -151,7 +346,6 @@ jobs:
               sq = Image.new("RGBA", (side, side), (0, 0, 0, 0))
               sq.paste(img, ((side - img.width) // 2, (side - img.height) // 2), img)
 
-              res_dir = Path("android/app/src/main/res")
               shutil.rmtree(res_dir / "mipmap-anydpi-v26", ignore_errors=True)
 
               sizes = {
@@ -191,9 +385,6 @@ jobs:
               )
               (anydpi / "ic_launcher.xml").write_text(adaptive_xml, encoding="utf-8")
               (anydpi / "ic_launcher_round.xml").write_text(adaptive_xml, encoding="utf-8")
-              print("Uygulama ikonu basariyla olusturuldu!")
-          else:
-              print("logo.png bulunamadi, varsayilan ikon kullanilacak.")
           EOF
 
           flutter pub get
