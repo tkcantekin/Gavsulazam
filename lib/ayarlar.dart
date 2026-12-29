@@ -15,9 +15,9 @@ class AppSettings extends ChangeNotifier {
   double? gpsLat;
   double? gpsLng;
 
-  String themePreset = 'krem_bordo';
-  Color customPrimary = const Color(0xFFB83232);
-  Color customBg = const Color(0xFFF8F6F4);
+  String themePreset = 'logo_tema';
+  Color customPrimary = const Color(0xFF0E3D37);
+  Color customBg = const Color(0xFFF5F3EC);
   String? bgImagePath;
 
   String latinFont = 'Merriweather';
@@ -161,8 +161,9 @@ class AppSettings extends ChangeNotifier {
   }
 
   Future<void> setMenuCustom(String key, String title, String iconKey) async {
-    menuTitles[key] =
-        title.trim().isEmpty ? (defaultMenus[key]?['title'] ?? key) : title.trim();
+    menuTitles[key] = title.trim().isEmpty
+        ? (defaultMenus[key]?['title'] ?? key)
+        : title.trim();
     menuIcons[key] = iconKey;
     await save();
   }
@@ -180,22 +181,25 @@ class AppSettings extends ChangeNotifier {
       : selectedCity;
 
   Color get backgroundColor {
+    if (themePreset == 'krem_bordo') return const Color(0xFFF8F6F4);
     if (themePreset == 'kagit_yesil') return const Color(0xFFF1F5EE);
     if (themePreset == 'ozel') return customBg;
-    return const Color(0xFFF8F6F4);
+    return const Color(0xFFF5F3EC);
   }
 
   Color get cardColor => const Color(0xFFFFFFFF);
 
   Color get primaryColor {
+    if (themePreset == 'krem_bordo') return const Color(0xFFB83232);
     if (themePreset == 'kagit_yesil') return const Color(0xFF2B5B45);
     if (themePreset == 'ozel') return customPrimary;
-    return const Color(0xFFB83232);
+    return const Color(0xFF0E3D37);
   }
 
   Color get secondaryColor {
+    if (themePreset == 'krem_bordo') return const Color(0xFFD6B872);
     if (themePreset == 'kagit_yesil') return const Color(0xFFC8A951);
-    return const Color(0xFFD6B872);
+    return const Color(0xFFD1AE58);
   }
 
   Color get textPrimary => const Color(0xFF1F1F1F);
@@ -290,9 +294,9 @@ class AppSettings extends ChangeNotifier {
     selectedDistrict = prefs.getString('district') ?? 'Fatih';
     gpsLat = prefs.getDouble('gpsLat');
     gpsLng = prefs.getDouble('gpsLng');
-    themePreset = prefs.getString('themePreset') ?? 'krem_bordo';
-    customPrimary = Color(prefs.getInt('customPrimary') ?? 0xFFB83232);
-    customBg = Color(prefs.getInt('customBg') ?? 0xFFF8F6F4);
+    themePreset = prefs.getString('themePreset_v2') ?? 'logo_tema';
+    customPrimary = Color(prefs.getInt('customPrimary') ?? 0xFF0E3D37);
+    customBg = Color(prefs.getInt('customBg') ?? 0xFFF5F3EC);
     bgImagePath = prefs.getString('bgImagePath');
 
     final lf = prefs.getString('latinFont') ?? 'Merriweather';
@@ -327,7 +331,7 @@ class AppSettings extends ChangeNotifier {
       await prefs.remove('gpsLat');
       await prefs.remove('gpsLng');
     }
-    await prefs.setString('themePreset', themePreset);
+    await prefs.setString('themePreset_v2', themePreset);
     await prefs.setInt('customPrimary', customPrimary.toARGB32());
     await prefs.setInt('customBg', customBg.toARGB32());
     if (bgImagePath != null) {
@@ -425,7 +429,6 @@ class _IslamicVectorPainter extends CustomPainter {
           Offset(w * 0.42, h * 0.12), Offset(w * 0.42, h * 0.24), stroke);
       canvas.drawCircle(Offset(w * 0.42, h * 0.12), w * 0.045, fill);
     } else {
-      // islamic_rahle
       final book = Path()
         ..moveTo(w * 0.14, h * 0.24)
         ..lineTo(w * 0.50, h * 0.38)
@@ -472,6 +475,8 @@ class AyarlarScreen extends StatelessWidget {
   });
 
   static const List<Color> _paletteColors = [
+    Color(0xFF0E3D37),
+    Color(0xFF0B2239),
     Color(0xFFB83232),
     Color(0xFF2B5B45),
     Color(0xFF1E4E79),
@@ -481,9 +486,9 @@ class AyarlarScreen extends StatelessWidget {
   ];
 
   static const List<Color> _bgOptions = [
+    Color(0xFFF5F3EC),
     Color(0xFFF8F6F4),
     Color(0xFFF1F5EE),
-    Color(0xFFF3EFE6),
     Color(0xFFEEF2F6),
   ];
 
@@ -682,7 +687,16 @@ class AyarlarScreen extends StatelessWidget {
                     const SizedBox(height: 8),
                     Wrap(
                       spacing: 8,
+                      runSpacing: 6,
                       children: [
+                        ChoiceChip(
+                          label: const Text('Risalet (Logo)'),
+                          selected: s.themePreset == 'logo_tema',
+                          onSelected: (_) {
+                            s.themePreset = 'logo_tema';
+                            s.save();
+                          },
+                        ),
                         ChoiceChip(
                           label: const Text('Krem & Bordo'),
                           selected: s.themePreset == 'krem_bordo',
@@ -716,6 +730,7 @@ class AyarlarScreen extends StatelessWidget {
                       const SizedBox(height: 6),
                       Wrap(
                         spacing: 10,
+                        runSpacing: 8,
                         children: _paletteColors.map((c) {
                           return GestureDetector(
                             onTap: () {
