@@ -143,6 +143,14 @@ class _RisaletAppState extends State<RisaletApp> {
 }
 
 // ==================== ORTAK KABUK ====================
+class RisaletShell extends StatefulWidget {
+  final AppSettings settings;
+
+  const RisaletShell({super.key, required this.settings});
+
+  @override
+  State<RisaletShell> createState() => _RisaletShellState();
+}
 class _RisaletShellState extends State<RisaletShell> {
   int _currentIndex = 0;
   final List<int> _history = [0];
