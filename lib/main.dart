@@ -1161,6 +1161,7 @@ class _HomeScreenState extends State<HomeScreen> {
 }
 
 // ==================== DUÂ / ZİKİR / SALAVAT EKRANI ====================
+// ==================== DUÂ / ZİKİR / SALAVAT EKRANI ====================
 class DuaZikirSalavatScreen extends StatefulWidget {
   final AppSettings settings;
   final String title;
@@ -1179,7 +1180,6 @@ class DuaZikirSalavatScreen extends StatefulWidget {
 
 class _DuaZikirSalavatScreenState extends State<DuaZikirSalavatScreen> {
   final ScrollController _scrollCtrl = ScrollController();
-  final Map<String, bool> _okundu = {};
   final Map<int, BuildContext> _itemContexts = {};
   int? _bookmarkedIndex;
 
@@ -1201,9 +1201,6 @@ class _DuaZikirSalavatScreenState extends State<DuaZikirSalavatScreen> {
 
   Future<void> _loadProgress() async {
     final prefs = await SharedPreferences.getInstance();
-    for (final item in widget.items) {
-      _okundu[item.id] = prefs.getBool('${item.id}_okundu') ?? false;
-    }
     final savedIdx = prefs.getInt(_bookmarkKey);
     if (savedIdx != null && savedIdx >= 0 && savedIdx < widget.items.length) {
       _bookmarkedIndex = savedIdx;
@@ -1218,12 +1215,6 @@ class _DuaZikirSalavatScreenState extends State<DuaZikirSalavatScreen> {
         });
       }
     }
-  }
-
-  Future<void> _toggleOkundu(String id, bool val) async {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setBool('${id}_okundu', val);
-    setState(() => _okundu[id] = val);
   }
 
   Future<void> _toggleBookmark(int index) async {
@@ -1342,7 +1333,6 @@ class _DuaZikirSalavatScreenState extends State<DuaZikirSalavatScreen> {
             itemCount: widget.items.length,
             itemBuilder: (_, i) {
               final item = widget.items[i];
-              final isRead = _okundu[item.id] ?? false;
               final isBookmarked = _bookmarkedIndex == i;
 
               return _DuaItemTracker(
@@ -1358,10 +1348,8 @@ class _DuaZikirSalavatScreenState extends State<DuaZikirSalavatScreen> {
                     border: Border.all(
                       color: isBookmarked
                           ? s.primaryColor
-                          : (isRead
-                              ? s.secondaryColor
-                              : const Color(0xFFE8E4DF)),
-                      width: isBookmarked ? 1.8 : (isRead ? 1.5 : 1),
+                          : const Color(0xFFE8E4DF),
+                      width: isBookmarked ? 1.8 : 1,
                     ),
                   ),
                   child: Column(
@@ -1377,13 +1365,6 @@ class _DuaZikirSalavatScreenState extends State<DuaZikirSalavatScreen> {
                                 weight: FontWeight.w700,
                               ),
                             ),
-                          ),
-                          const SizedBox(width: 6),
-                          FilterChip(
-                            label: Text(isRead ? 'Okundu' : 'Okudum'),
-                            selected: isRead,
-                            selectedColor: s.secondaryColor,
-                            onSelected: (v) => _toggleOkundu(item.id, v),
                           ),
                           IconButton(
                             tooltip: isBookmarked
@@ -1482,7 +1463,6 @@ class _DuaItemTrackerState extends State<_DuaItemTracker> {
   @override
   Widget build(BuildContext context) => widget.child;
 }
-
 // ==================== KENDİN EKLE BÖLÜMÜ ====================
 class KendinEkleScreen extends StatefulWidget {
   final AppSettings settings;
