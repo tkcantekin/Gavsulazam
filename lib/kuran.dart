@@ -452,57 +452,57 @@ class _KuranScreenState extends State<KuranScreen> {
     ];
   }
 
-  Widget _buildAyahBadge(int noInSurah, {bool highlighted = false}) => Container(
-        margin: const EdgeInsets.symmetric(horizontal: 4),
-        padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+  Widget _buildAyahBadge(int noInSurah, {bool highlighted = false, double size = 11.0}) => Container(
+        margin: const EdgeInsets.symmetric(horizontal: 3),
+        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
         decoration: BoxDecoration(
           color: highlighted ? _accentRose : _accentGreen,
           shape: BoxShape.circle,
           boxShadow: const [BoxShadow(color: Color(0x1A000000), blurRadius: 2, offset: Offset(0, 1))],
         ),
-        child: Text(_toArabicDigits(noInSurah), style: _s.getLatinStyle(size: 11.5, weight: FontWeight.w700, color: Colors.white)),
+        child: Text(_toArabicDigits(noInSurah), style: _s.getLatinStyle(size: size, weight: FontWeight.w700, color: Colors.white)),
       );
 
   Widget _cornerDiamond({double? top, double? bottom, double? left, double? right}) => Positioned(
         top: top, bottom: bottom, left: left, right: right,
         child: Transform.rotate(
           angle: math.pi / 4,
-          child: Container(width: 7, height: 7, decoration: BoxDecoration(color: _accentRose.withValues(alpha: 0.75), borderRadius: BorderRadius.circular(1))),
+          child: Container(width: 6, height: 6, decoration: BoxDecoration(color: _accentRose.withValues(alpha: 0.75), borderRadius: BorderRadius.circular(1))),
         ),
       );
 
-  Widget _buildSureBanner(SureBilgi sure, {bool showBismillah = true}) {
+  Widget _buildSureBanner(SureBilgi sure, {bool showBismillah = true, double bsmSize = 19.0}) {
     final borderColor = _accentRose.withValues(alpha: 0.45);
     return Column(children: [
       Container(
         width: double.infinity,
-        margin: const EdgeInsets.symmetric(vertical: 10),
-        padding: const EdgeInsets.all(3),
-        decoration: BoxDecoration(color: _surfaceColor.withValues(alpha: 0.5), borderRadius: BorderRadius.circular(14), border: Border.all(color: borderColor, width: 1.2)),
+        margin: const EdgeInsets.symmetric(vertical: 6),
+        padding: const EdgeInsets.all(2.5),
+        decoration: BoxDecoration(color: _surfaceColor.withValues(alpha: 0.5), borderRadius: BorderRadius.circular(12), border: Border.all(color: borderColor, width: 1.1)),
         child: Stack(clipBehavior: Clip.none, children: [
           Container(
             width: double.infinity,
-            padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 14),
-            decoration: BoxDecoration(borderRadius: BorderRadius.circular(11), border: Border.all(color: borderColor.withValues(alpha: 0.65), width: 0.9)),
+            padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 12),
+            decoration: BoxDecoration(borderRadius: BorderRadius.circular(9.5), border: Border.all(color: borderColor.withValues(alpha: 0.65), width: 0.8)),
             child: Column(children: [
-              Text('سُورَةُ ${sure.arapca}', textDirection: TextDirection.rtl, style: _s.getArabicStyle(size: 24, height: 1.35, color: _textColor)),
-              const SizedBox(height: 2),
-              Text('${sure.ad} Sûresi  •  ${sure.tur}  •  ${sure.ayetSayisi} ayet', style: _s.getLatinStyle(size: 12, weight: FontWeight.w600, color: _subTextColor)),
+              Text('سُورَةُ ${sure.arapca}', textDirection: TextDirection.rtl, style: _s.getArabicStyle(size: 20, height: 1.3, color: _textColor)),
+              const SizedBox(height: 1),
+              Text('${sure.ad} Sûresi  •  ${sure.tur}  •  ${sure.ayetSayisi} ayet', style: _s.getLatinStyle(size: 11, weight: FontWeight.w600, color: _subTextColor)),
             ]),
           ),
-          _cornerDiamond(top: -5, left: -5), _cornerDiamond(top: -5, right: -5),
-          _cornerDiamond(bottom: -5, left: -5), _cornerDiamond(bottom: -5, right: -5),
+          _cornerDiamond(top: -4, left: -4), _cornerDiamond(top: -4, right: -4),
+          _cornerDiamond(bottom: -4, left: -4), _cornerDiamond(bottom: -4, right: -4),
         ]),
       ),
       if (showBismillah)
         Padding(
-          padding: const EdgeInsets.only(bottom: 10),
+          padding: const EdgeInsets.only(bottom: 6),
           child: Directionality(
             textDirection: TextDirection.rtl,
             child: Text.rich(
               TextSpan(children: _buildHighlightedArabicSpans(
                 text: 'بِسْمِ اللّٰهِ الرَّحْمٰنِ الرَّحِيمِ',
-                baseStyle: _s.getArabicStyle(size: _arabicSize - 1, height: 1.7, color: _textColor),
+                baseStyle: _s.getArabicStyle(size: bsmSize, height: 1.55, color: _textColor),
                 lafzColor: _accentRose,
               )),
               textAlign: TextAlign.center,
@@ -526,7 +526,38 @@ class _KuranScreenState extends State<KuranScreen> {
         ]),
       );
 
-  Widget _buildMushafPage(int page, List<_KuranAyet> ayahs) {
+  double _fitMushafFontSize(List<_KuranAyet> ayahs, double maxW, double maxH) {
+    final hasSajda = _secdeIkaz && ayahs.any((a) => a.hasSajda);
+    final availH = hasSajda ? (maxH - 36).clamp(100.0, maxH) : maxH;
+    double lo = 12.0, hi = math.min(_arabicSize + 3, 27.0);
+    if (hi < lo) hi = lo;
+    double best = lo;
+
+    for (int step = 0; step < 8; step++) {
+      final mid = (lo + hi) / 2;
+      final spans = <InlineSpan>[];
+      final dims = <PlaceholderDimensions>[];
+      for (final a in ayahs) {
+        if (a.noInSurah == 1) {
+          final showBsm = a.surahNo != 1 && a.surahNo != 9;
+          spans.add(const WidgetSpan(child: SizedBox.shrink()));
+          dims.add(PlaceholderDimensions(size: Size(maxW, showBsm ? (74 + mid * 1.6) : 72), alignment: PlaceholderAlignment.middle));
+        }
+        spans.add(TextSpan(text: '${a.arabic} ', style: _s.getArabicStyle(size: mid, height: 1.82)));
+        spans.add(const WidgetSpan(child: SizedBox.shrink()));
+        dims.add(PlaceholderDimensions(size: Size(25, mid * 1.05), alignment: PlaceholderAlignment.middle));
+        spans.add(const TextSpan(text: ' '));
+      }
+      final tp = TextPainter(text: TextSpan(children: spans), textDirection: TextDirection.rtl, textAlign: TextAlign.justify)
+        ..setPlaceholderDimensions(dims);
+      tp.layout(maxWidth: maxW);
+      if (tp.height <= availH) { best = mid; lo = mid; } else { hi = mid; }
+    }
+    return best;
+  }
+
+  Widget _buildMushafPage(int page, List<_KuranAyet> ayahs, {double? fontSize}) {
+    final fs = fontSize ?? _arabicSize;
     final hasSajda = ayahs.any((a) => a.hasSajda);
     final spans = <InlineSpan>[];
     for (final a in ayahs) {
@@ -534,25 +565,25 @@ class _KuranScreenState extends State<KuranScreen> {
       if (a.noInSurah == 1) {
         spans.add(WidgetSpan(
           alignment: PlaceholderAlignment.middle,
-          child: _buildSureBanner(kuranSureleri[(a.surahNo - 1).clamp(0, 113)], showBismillah: a.surahNo != 1 && a.surahNo != 9),
+          child: _buildSureBanner(kuranSureleri[(a.surahNo - 1).clamp(0, 113)], showBismillah: a.surahNo != 1 && a.surahNo != 9, bsmSize: math.max(15.0, fs - 1.5)),
         ));
       }
       spans.addAll(_buildHighlightedArabicSpans(
         text: '${a.arabic} ',
-        baseStyle: _s.getArabicStyle(size: _arabicSize, height: 2.05, color: _textColor, backgroundColor: hi ? const Color(0xFFD6B872).withValues(alpha: 0.45) : null),
+        baseStyle: _s.getArabicStyle(size: fs, height: fontSize != null ? 1.82 : 2.0, color: _textColor, backgroundColor: hi ? const Color(0xFFD6B872).withValues(alpha: 0.45) : null),
         lafzColor: _accentRose,
         onTap: () => _showAyahMealDialog(a, page),
       ));
-      spans.add(WidgetSpan(alignment: PlaceholderAlignment.middle, child: GestureDetector(onTap: () => _showAyahMealDialog(a, page), child: _buildAyahBadge(a.noInSurah, highlighted: hi))));
+      spans.add(WidgetSpan(alignment: PlaceholderAlignment.middle, child: GestureDetector(onTap: () => _showAyahMealDialog(a, page), child: _buildAyahBadge(a.noInSurah, highlighted: hi, size: math.max(9.5, fs * 0.5)))));
       spans.add(const TextSpan(text: ' '));
     }
-    return Column(children: [
+    return Column(mainAxisSize: MainAxisSize.min, children: [
       if (_secdeIkaz && hasSajda)
         Container(
-          margin: const EdgeInsets.only(bottom: 10),
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+          margin: const EdgeInsets.only(bottom: 6),
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
           decoration: BoxDecoration(color: _accentGreen.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(20)),
-          child: Text('Bu sayfada Secde Âyeti bulunmaktadır', style: _s.getLatinStyle(size: 12, weight: FontWeight.w700, color: _accentGreen)),
+          child: Text('Bu sayfada Secde Âyeti bulunmaktadır', style: _s.getLatinStyle(size: 11.5, weight: FontWeight.w700, color: _accentGreen)),
         ),
       Directionality(textDirection: TextDirection.rtl, child: Text.rich(TextSpan(children: spans), textAlign: TextAlign.justify)),
     ]);
@@ -756,7 +787,11 @@ class _KuranScreenState extends State<KuranScreen> {
                   final active = _okumaModu == m;
                   return GestureDetector(
                     onTap: () {
-                      setState(() => _okumaModu = m); setModal(() {});
+                      setState(() {
+                        _okumaModu = m;
+                        if (m == KuranOkumaModu.mushaf) _dikeyAkis = false;
+                      });
+                      setModal(() {});
                       if (_needsWbw(m)) _fetchWordByWordPage(_currentPage);
                       _saveSettings();
                     },
@@ -1470,6 +1505,25 @@ class _KuranScreenState extends State<KuranScreen> {
                         itemBuilder: (_, idx) {
                           final p = idx + 1, ayahs = _pageCache[p];
                           if (ayahs == null) { _fetchPage(p); return Center(child: CircularProgressIndicator(color: _accentRose)); }
+                          if (_okumaModu == KuranOkumaModu.mushaf) {
+                            return LayoutBuilder(builder: (ctx, box) {
+                              final maxW = math.max(120.0, box.maxWidth - 28);
+                              final maxH = math.max(160.0, box.maxHeight - 12);
+                              final fitted = _fitMushafFontSize(ayahs, maxW, maxH);
+                              return SizedBox(
+                                width: box.maxWidth,
+                                height: box.maxHeight,
+                                child: Padding(
+                                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+                                  child: FittedBox(
+                                    fit: BoxFit.scaleDown,
+                                    alignment: Alignment.center,
+                                    child: SizedBox(width: maxW, child: _buildMushafPage(p, ayahs, fontSize: fitted)),
+                                  ),
+                                ),
+                              );
+                            });
+                          }
                           return SingleChildScrollView(padding: const EdgeInsets.fromLTRB(16, 6, 16, 36), child: _buildPageContent(p, ayahs));
                         },
                       ),
