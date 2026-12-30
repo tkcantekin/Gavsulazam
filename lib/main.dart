@@ -827,7 +827,7 @@ class _HomeScreenState extends State<HomeScreen> {
           children: [
             Container(
               width: 3.5,
-              height: 40,
+              height: 58,
               margin: const EdgeInsets.only(top: 2, right: 10),
               decoration: BoxDecoration(
                 color: s.primaryColor,
@@ -841,16 +841,17 @@ class _HomeScreenState extends State<HomeScreen> {
                   Text(
                     'Kur’ân-ı Kerîm',
                     style: s.getLatinStyle(
-                      size: 19,
+                      size: 18.5,
                       weight: FontWeight.w800,
                       color: s.textPrimary,
                     ),
                   ),
                   const SizedBox(height: 2),
                   Text(
-                    '“Kuşkusuz bu Kur’ân en doğru olana iletir.” (İsrâ, 9)',
+                    '“İşte bu Kur’an, insanlar için bir açıklama, takvâ sahipleri için bir doğru yol rehberi ve öğüttür.” (Âl-i İmrân Sûresi, 138. Âyet)',
                     style: s.getLatinStyle(
-                      size: 12.5,
+                      size: 12,
+                      height: 1.35,
                       color: s.textSecondary,
                     ),
                   ),
@@ -859,10 +860,10 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
           ],
         ),
-        const SizedBox(height: 12),
+        const SizedBox(height: 10),
         Container(
           decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(20),
+            borderRadius: BorderRadius.circular(18),
             gradient: LinearGradient(
               begin: Alignment.topLeft,
               end: Alignment.bottomRight,
@@ -871,20 +872,20 @@ class _HomeScreenState extends State<HomeScreen> {
             boxShadow: const [
               BoxShadow(
                 color: Color(0x24000000),
-                blurRadius: 14,
-                offset: Offset(0, 6),
+                blurRadius: 12,
+                offset: Offset(0, 5),
               ),
             ],
           ),
           child: ClipRRect(
-            borderRadius: BorderRadius.circular(20),
+            borderRadius: BorderRadius.circular(18),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 InkWell(
                   onTap: () => _openKuranScreen(),
                   child: Padding(
-                    padding: const EdgeInsets.fromLTRB(18, 18, 16, 16),
+                    padding: const EdgeInsets.fromLTRB(16, 16, 14, 14),
                     child: Row(
                       crossAxisAlignment: CrossAxisAlignment.end,
                       children: [
@@ -894,8 +895,8 @@ class _HomeScreenState extends State<HomeScreen> {
                             children: [
                               Container(
                                 padding: const EdgeInsets.symmetric(
-                                  horizontal: 10,
-                                  vertical: 4,
+                                  horizontal: 9,
+                                  vertical: 3.5,
                                 ),
                                 decoration: BoxDecoration(
                                   color: Colors.white.withValues(alpha: 0.08),
@@ -910,14 +911,14 @@ class _HomeScreenState extends State<HomeScreen> {
                                   children: [
                                     const Icon(
                                       Icons.history_rounded,
-                                      size: 13,
+                                      size: 12.5,
                                       color: Color(0xFFD5EDE0),
                                     ),
                                     const SizedBox(width: 5),
                                     Text(
                                       'KALDIĞINIZ SÛRE',
                                       style: s.getLatinStyle(
-                                        size: 10.5,
+                                        size: 10,
                                         weight: FontWeight.w700,
                                         color: const Color(0xFFD5EDE0),
                                       ),
@@ -925,18 +926,18 @@ class _HomeScreenState extends State<HomeScreen> {
                                   ],
                                 ),
                               ),
-                              const SizedBox(height: 12),
+                              const SizedBox(height: 10),
                               Text(
                                 '${sure.ad} Sûresi',
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: s.getLatinStyle(
-                                  size: 21.5,
+                                  size: 20.5,
                                   weight: FontWeight.w800,
                                   color: Colors.white,
                                 ),
                               ),
-                              const SizedBox(height: 4),
+                              const SizedBox(height: 3),
                               Text(
                                 'Sayfa $_kuranLastPage • ${cuz.no}. Cüz • ${_formatLastReadLabel()}',
                                 maxLines: 1,
@@ -1085,10 +1086,12 @@ class _HomeScreenState extends State<HomeScreen> {
     final s = widget.settings;
 
     return ListView(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.fromLTRB(14, 12, 14, 16),
       children: [
+        // 1. KONUM KARTI
         Container(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+          height: 68,
+          padding: const EdgeInsets.symmetric(horizontal: 14),
           decoration: BoxDecoration(
             color: s.cardColor,
             borderRadius: BorderRadius.circular(14),
@@ -1103,29 +1106,39 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
           child: Row(
             children: [
-              Icon(Icons.location_on_rounded, color: s.primaryColor),
+              Icon(Icons.location_on_rounded, color: s.primaryColor, size: 22),
               const SizedBox(width: 8),
               Expanded(
                 child: InkWell(
                   onTap: _openCityAndDistrictPicker,
                   child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text('Konum (İlçe / İl • Diyanet Metodu)',
+                      Text('Konum (İlçe / İl • Diyanet)',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
                           style: s.getLatinStyle(
                               size: 11, color: s.textSecondary)),
                       Text(
                         s.locationLabel,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
                         style: s.getLatinStyle(
-                            size: 15.5, weight: FontWeight.w700),
+                            size: 15, weight: FontWeight.w700),
                       ),
                     ],
                   ),
                 ),
               ),
               TextButton.icon(
+                style: TextButton.styleFrom(
+                  padding: const EdgeInsets.symmetric(horizontal: 6),
+                  minimumSize: Size.zero,
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                ),
                 onPressed: _openCityAndDistrictPicker,
-                icon: Icon(Icons.expand_more, color: s.primaryColor),
+                icon: Icon(Icons.expand_more, color: s.primaryColor, size: 18),
                 label: Text('Seç',
                     style: s.getLatinStyle(
                         size: 13,
@@ -1133,161 +1146,179 @@ class _HomeScreenState extends State<HomeScreen> {
                         color: s.primaryColor)),
               ),
               IconButton(
+                padding: EdgeInsets.zero,
+                constraints: const BoxConstraints(minWidth: 34, minHeight: 34),
                 tooltip: 'GPS ile Konumumu Bul',
                 onPressed: _detectLocationWithGps,
-                icon: Icon(Icons.my_location_rounded, color: s.primaryColor),
+                icon: Icon(Icons.my_location_rounded,
+                    color: s.primaryColor, size: 20),
               ),
             ],
           ),
         ),
-        const SizedBox(height: 14),
+        const SizedBox(height: 10),
+
+        // 2. SIRADAKİ VAKİT KARTI (Konum kartı ile aynı yükseklik)
         Container(
-          padding: const EdgeInsets.all(18),
+          height: 68,
+          padding: const EdgeInsets.symmetric(horizontal: 14),
           decoration: BoxDecoration(
             gradient: LinearGradient(
               begin: Alignment.topLeft,
               end: Alignment.bottomRight,
               colors: _cardGradientColors(s),
             ),
-            borderRadius: BorderRadius.circular(18),
+            borderRadius: BorderRadius.circular(14),
             boxShadow: const [
               BoxShadow(
-                color: Color(0x1F000000),
-                blurRadius: 12,
-                offset: Offset(0, 4),
+                color: Color(0x18000000),
+                blurRadius: 8,
+                offset: Offset(0, 3),
               ),
             ],
           ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+          child: Row(
             children: [
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Container(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                    decoration: BoxDecoration(
-                      color: s.secondaryColor,
-                      borderRadius: BorderRadius.circular(20),
+              Expanded(
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 8, vertical: 2),
+                          decoration: BoxDecoration(
+                            color: s.secondaryColor,
+                            borderRadius: BorderRadius.circular(20),
+                          ),
+                          child: Text(
+                            'Sıradaki Vakit: $_nextPrayer',
+                            style: s.getLatinStyle(
+                              size: 11,
+                              weight: FontWeight.w700,
+                              color: const Color(0xFF1A281E),
+                            ),
+                          ),
+                        ),
+                        if (_loading) ...[
+                          const SizedBox(width: 8),
+                          const SizedBox(
+                            width: 12,
+                            height: 12,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 1.8,
+                              color: Colors.white,
+                            ),
+                          ),
+                        ],
+                      ],
                     ),
-                    child: Text(
-                      'Sıradaki Vakit: $_nextPrayer',
+                    const SizedBox(height: 3),
+                    Text(
+                      'Kalan Süre: $_remainingText',
                       style: s.getLatinStyle(
-                        size: 12,
-                        weight: FontWeight.w700,
-                        color: const Color(0xFF1A281E),
-                      ),
-                    ),
-                  ),
-                  if (_loading)
-                    const SizedBox(
-                      width: 16,
-                      height: 16,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2,
+                        size: 16.5,
+                        weight: FontWeight.w800,
                         color: Colors.white,
                       ),
                     ),
-                ],
+                  ],
+                ),
               ),
-              const SizedBox(height: 14),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                crossAxisAlignment: CrossAxisAlignment.end,
-                children: [
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text('Kalan Süre',
-                          style: s.getLatinStyle(
-                              size: 13, color: Colors.white70)),
-                      Text(
-                        _remainingText,
-                        style: s.getLatinStyle(
-                          size: 30,
-                          weight: FontWeight.w800,
-                          color: Colors.white,
+              Text(
+                _times[_nextPrayer] ?? '',
+                style: s.getLatinStyle(
+                  size: 21,
+                  weight: FontWeight.w800,
+                  color: s.secondaryColor,
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 10),
+
+        // 3. GÜNÜN NAMAZ VAKİTLERİ KARTI (Diğer 2 kart ile aynı yükseklik)
+        Container(
+          height: 68,
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+          decoration: BoxDecoration(
+            color: s.cardColor,
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: const Color(0xFFE8E4DF)),
+          ),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Padding(
+                padding: const EdgeInsets.only(left: 2, bottom: 4),
+                child: Text(
+                  'Günün Namaz Vakitleri',
+                  style: s.getLatinStyle(
+                      size: 11,
+                      weight: FontWeight.w700,
+                      color: s.textSecondary),
+                ),
+              ),
+              Expanded(
+                child: Row(
+                  children: _times.entries.map((e) {
+                    final isNext = e.key == _nextPrayer;
+                    return Expanded(
+                      child: Container(
+                        margin: const EdgeInsets.symmetric(horizontal: 2),
+                        decoration: BoxDecoration(
+                          color: isNext
+                              ? s.secondaryColor.withValues(alpha: 0.25)
+                              : s.backgroundColor,
+                          borderRadius: BorderRadius.circular(8),
+                          border: Border.all(
+                            color: isNext
+                                ? s.secondaryColor
+                                : const Color(0xFFEAE6E1),
+                          ),
+                        ),
+                        child: Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Text(
+                              e.key,
+                              maxLines: 1,
+                              style: s.getLatinStyle(
+                                size: 9.5,
+                                weight:
+                                    isNext ? FontWeight.w700 : FontWeight.w500,
+                                color: s.textSecondary,
+                              ),
+                            ),
+                            Text(
+                              e.value,
+                              maxLines: 1,
+                              style: s.getLatinStyle(
+                                size: 12,
+                                weight: FontWeight.w700,
+                                color:
+                                    isNext ? s.primaryColor : s.textPrimary,
+                              ),
+                            ),
+                          ],
                         ),
                       ),
-                    ],
-                  ),
-                  Text(
-                    _times[_nextPrayer] ?? '',
-                    style: s.getLatinStyle(
-                      size: 24,
-                      weight: FontWeight.w700,
-                      color: s.secondaryColor,
-                    ),
-                  ),
-                ],
+                    );
+                  }).toList(),
+                ),
               ),
             ],
           ),
         ),
         const SizedBox(height: 14),
-        Container(
-          padding: const EdgeInsets.all(14),
-          decoration: BoxDecoration(
-            color: s.cardColor,
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: const Color(0xFFE8E4DF)),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text('Günün Namaz Vakitleri',
-                  style: s.getLatinStyle(size: 15, weight: FontWeight.w700)),
-              const SizedBox(height: 10),
-              GridView.count(
-                crossAxisCount: 3,
-                shrinkWrap: true,
-                physics: const NeverScrollableScrollPhysics(),
-                childAspectRatio: 1.55,
-                mainAxisSpacing: 8,
-                crossAxisSpacing: 8,
-                children: _times.entries.map((e) {
-                  final isNext = e.key == _nextPrayer;
-                  return Container(
-                    decoration: BoxDecoration(
-                      color: isNext
-                          ? s.secondaryColor.withValues(alpha: 0.25)
-                          : s.backgroundColor,
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(
-                        color: isNext
-                            ? s.secondaryColor
-                            : const Color(0xFFEAE6E1),
-                      ),
-                    ),
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Text(e.key,
-                            style: s.getLatinStyle(
-                                size: 12,
-                                weight:
-                                    isNext ? FontWeight.w700 : FontWeight.w500,
-                                color: s.textSecondary)),
-                        const SizedBox(height: 2),
-                        Text(e.value,
-                            style: s.getLatinStyle(
-                                size: 16,
-                                weight: FontWeight.w700,
-                                color: isNext ? s.primaryColor : s.textPrimary)),
-                      ],
-                    ),
-                  );
-                }).toList(),
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(height: 18),
 
         // KUR'AN-I KERİM BÖLÜMÜ
         _buildKuranHeroSection(s),
-        const SizedBox(height: 18),
+        const SizedBox(height: 16),
 
         Text('Bölümler',
             style: s.getLatinStyle(size: 15, weight: FontWeight.w700)),
@@ -1328,7 +1359,7 @@ class _HomeScreenState extends State<HomeScreen> {
           children: [
             Expanded(
               child: SizedBox(
-                height: 112,
+                height: 108,
                 child: _moduleCard(
                   s: s,
                   menuKey: 'esma_husna',
@@ -1352,7 +1383,7 @@ class _HomeScreenState extends State<HomeScreen> {
             const SizedBox(width: 10),
             Expanded(
               child: SizedBox(
-                height: 112,
+                height: 108,
                 child: _moduleCard(
                   s: s,
                   menuKey: 'esma_1001',
@@ -1389,7 +1420,7 @@ class _HomeScreenState extends State<HomeScreen> {
       onTap: onTap,
       borderRadius: BorderRadius.circular(14),
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12),
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
         decoration: BoxDecoration(
           color: s.cardColor,
           borderRadius: BorderRadius.circular(14),
@@ -1398,20 +1429,13 @@ class _HomeScreenState extends State<HomeScreen> {
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Container(
-              padding: const EdgeInsets.all(10),
-              decoration: BoxDecoration(
-                color: s.primaryColor.withValues(alpha: 0.1),
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: s.buildMenuIcon(menuKey, color: s.primaryColor, size: 24),
-            ),
+            s.buildMenuIcon(menuKey, color: s.primaryColor, size: 34),
             const SizedBox(height: 8),
             Text(
               s.getMenuTitle(menuKey),
               textAlign: TextAlign.center,
               maxLines: 2,
-              style: s.getLatinStyle(size: 14, weight: FontWeight.w700),
+              style: s.getLatinStyle(size: 13.5, weight: FontWeight.w700),
             ),
           ],
         ),
