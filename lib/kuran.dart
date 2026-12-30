@@ -1884,4 +1884,3 @@ class _KuranScreenState extends State<KuranScreen> {
         ),
       );
 }
-```
