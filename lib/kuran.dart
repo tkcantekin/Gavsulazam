@@ -1,23 +1,3 @@
-Düzenlemeleri yaptım. Kodun tamamını aşağıda güncellenmiş haliyle veriyorum; doğrudan GitHub'daki dosyanın yerine yapıştırıp derleyebilirsin.
-
-### Yapılan Düzenlemeler
-1. **Saçma Satır Sonu Boşlukları Tamamen Düzeltildi (`_buildMushafPage` & `_groupMushafSegments`):**
-   - Önceki kodda sayfadaki tüm ayetler ve sûre başlığı kutusu **tek bir `Text.rich(..., textAlign: TextAlign.justify)`** içine `WidgetSpan` olarak konduğu için, sûre başlığından hemen önceki son satır (`أَحَدٍ أَوْ تَسْمَعُ لَهُمْ رِكْزًا ٩٨`) Flutter tarafından orta satır sanılıp iki yana aşırı açılıyordu.
-   - Artık sayfa, sûre başlıklarından bölünerek ayrı paragraflar halinde çiziliyor. Böylece sûre başlığı öncesindeki son satır normal sağa yaslı kalıyor ve kelimeler arası boşluklar tamamen düzeliyor.
-2. **Durak / Vakıf İşaretleri Kırmızı Yapıldı (`_buildHighlightedArabicSpans`):**
-   - `الله` ve `رب` lafızlarının yanında, satır üstündeki tüm vakıf/durak işaretleri (`ۖ`, `ۗ`, `ۘ`, `ۙ`, `ۚ`, `ۛ`, `ۜ`, `۞`, `۩`) artık kırmızı (`_accentRose`) renklendiriliyor (Arapça harf birleşimini bozmaması için önceki boşlukla birlikte tek span içinde işleniyor).
-3. **Sayfa Yoğunluğu, Boşluklar, Rozet ve Başlık Örnek Ekrana Benzetildi:**
-   - Mushaf satır aralığı (`_mushafLineH`), yan boşluklar (`20px`), sûre başlığı kutusu ve besmele dikey boşlukları örnek ekrandaki Mushaf dengesine çekildi.
-   - Ayet sonu yeşil daire rozetleri (`_buildAyahBadge`) tam yuvarlak ve daha dengeli hale getirildi; font boyutunu hesaplayan `_fitMushafFontSize` da yeni bölünmüş yapıya göre güncellendi.
-   - Üst başlık örnek ekrandaki gibi (`19. Meryem (8/8)`) sayfanın başladığı sûreyi gösterecek şekilde güncellendi.
-
-> **Önemli Bilgi (Yazı Hattı Hakkında):**
-> Senin uygulaman metinleri `api.alquran.cloud` üzerinden **Medine/Osmanî hattıyla (`quran-uthmani`)** çekiyor (`طه`, `ٱللَّهُ`, `ۖ` gibi). Örnek ekrandaki uygulama ise **Türkiye/Diyanet hattı** veritabanı ve özel fontu kullanıyor (`طٰهٰ`, `اَللّٰهُ` ve kırmızı `ط، لا، ج، قصر` işaretleri oradan geliyor). `api.alquran.cloud` üzerinde Diyanet hattı bulunmadığı için harf yazımı Osmanî hattında kalır; ancak üstteki durak işaretlerinin kırmızı olması, sayfa yerleşimi, boşluklar ve başlık görünümü örnek ekrana birebir yakın hale getirilmiştir. *(Ayrıca harf üstündeki birleşik uzatma işaretleri `ٓ` ve `ٰ`, Flutter'ın Arapça harf birleştirme motoru bozulup `◌` çıkarmaması için harfle aynı renkte tutulmuştur; zaten örnek ekranda da siyah olanlar onlardır.)*
-
----
-
-### Güncellenmiş Dosya (`KuranScreen`)
-
 ```dart
 import 'dart:async';
 import 'dart:convert';
@@ -1905,5 +1885,3 @@ class _KuranScreenState extends State<KuranScreen> {
       );
 }
 ```
-
-Deneyip sonucu (özellikle 311. sayfadaki boşluk ve üst işaretlerin görünümünü) paylaşırsan, ince ayar gerekirse hemen yaparız.
