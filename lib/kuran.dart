@@ -84,7 +84,7 @@ class _KuranScreenState extends State<KuranScreen> {
 
   int _toDisplayPage(int apiPage) => apiPage <= 2 ? 1 : apiPage - 1;
   int _toApiPage(int displayPage) => displayPage <= 1 ? 1 : displayPage + 1;
-  double get _mushafLineH => _s.arabicFont == 'Amiri Quran' ? 2.02 : 1.90;
+  double get _mushafLineH => _s.arabicFont == 'Amiri Quran' ? 1.98 : 1.88;
 
   @override
   void initState() {
@@ -470,9 +470,15 @@ class _KuranScreenState extends State<KuranScreen> {
     return n.toString().split('').map((c) => d[int.parse(c)]).join();
   }
 
-  bool _isLafzatullah(String word) {
+  bool _isHighlightedHolyWord(String word) {
     final clean = word.replaceAll(_harakatRegex, '').replaceAll('ٱ', 'ا').replaceAll(RegExp(r'[^\u0621-\u064A]'), '');
-    return const {'الله', 'لله', 'بالله', 'تالله', 'والله', 'فالله', 'ءالله', 'االله', 'ابالله', 'اولله'}.contains(clean);
+    return const {
+      'الله', 'لله', 'بالله', 'تالله', 'والله', 'فالله', 'ءالله', 'االله', 'ابالله', 'اولله',
+      'رب', 'ربك', 'ربكم', 'ربكما', 'ربه', 'ربها', 'ربهم', 'ربهن', 'ربي', 'ربنا',
+      'لرب', 'لربك', 'لربكم', 'لربه', 'لربي', 'لربنا', 'لربهم',
+      'برب', 'بربك', 'بربكم', 'بربه', 'بربي', 'بربنا', 'بربهم',
+      'وربك', 'وربكم', 'وربه', 'وربي', 'وربنا', 'وربهم', 'فربك', 'فربنا', 'فربه',
+    }.contains(clean);
   }
 
   List<InlineSpan> _buildHighlightedArabicSpans({required String text, required TextStyle baseStyle, required Color lafzColor, VoidCallback? onTap}) {
@@ -484,14 +490,14 @@ class _KuranScreenState extends State<KuranScreen> {
           TextSpan(
             text: i == words.length - 1 ? words[i] : '${words[i]} ',
             recognizer: rec,
-            style: _isLafzatullah(words[i]) ? baseStyle.copyWith(color: lafzColor) : baseStyle,
+            style: _isHighlightedHolyWord(words[i]) ? baseStyle.copyWith(color: lafzColor) : baseStyle,
           ),
     ];
   }
 
   Widget _buildAyahBadge(int noInSurah, {bool highlighted = false, double size = 10.0}) => Container(
-        margin: const EdgeInsets.symmetric(horizontal: 2.5),
-        padding: const EdgeInsets.symmetric(horizontal: 5.5, vertical: 1.5),
+        margin: const EdgeInsets.symmetric(horizontal: 2),
+        padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1.5),
         decoration: BoxDecoration(color: highlighted ? _accentRose : _accentGreen, shape: BoxShape.circle),
         child: Text(_toArabicDigits(noInSurah), style: _s.getLatinStyle(size: size, weight: FontWeight.w700, color: Colors.white)),
       );
@@ -559,33 +565,51 @@ class _KuranScreenState extends State<KuranScreen> {
         ]),
       );
 
+  TextPainter _layoutMushafPainter(List<_KuranAyet> ayahs, double fontSize, double maxW) {
+    final lineH = _mushafLineH;
+    final spans = <InlineSpan>[];
+    final dims = <PlaceholderDimensions>[];
+    for (int idx = 0; idx < ayahs.length; idx++) {
+      final a = ayahs[idx];
+      if (a.noInSurah == 1) {
+        final showBsm = a.surahNo != 1 && a.surahNo != 9;
+        spans.add(const WidgetSpan(child: SizedBox.shrink()));
+        dims.add(PlaceholderDimensions(size: Size(maxW, showBsm ? (96 + fontSize * 1.65) : 88), alignment: PlaceholderAlignment.middle));
+      }
+      spans.add(TextSpan(text: a.arabic, style: _s.getArabicStyle(size: fontSize, height: lineH)));
+      spans.add(const WidgetSpan(child: SizedBox.shrink()));
+      dims.add(PlaceholderDimensions(size: Size(20, fontSize * 1.05), alignment: PlaceholderAlignment.middle));
+      if (idx < ayahs.length - 1) spans.add(const TextSpan(text: ' '));
+    }
+    return TextPainter(text: TextSpan(children: spans), textDirection: TextDirection.rtl, textAlign: TextAlign.justify)
+      ..setPlaceholderDimensions(dims)
+      ..layout(maxWidth: maxW);
+  }
+
   double _fitMushafFontSize(List<_KuranAyet> ayahs, double maxW, double maxH) {
     final hasSajda = _secdeIkaz && ayahs.any((a) => a.hasSajda);
     final availH = hasSajda ? (maxH - 34).clamp(100.0, maxH) : maxH;
-    final lineH = _mushafLineH;
-    double lo = 11.5, hi = math.min(_arabicSize, 23.0);
+    double lo = 11.5, hi = math.min(_arabicSize, 22.8);
     if (hi < lo) hi = lo;
     double best = lo;
 
     for (int step = 0; step < 8; step++) {
       final mid = (lo + hi) / 2;
-      final spans = <InlineSpan>[];
-      final dims = <PlaceholderDimensions>[];
-      for (final a in ayahs) {
-        if (a.noInSurah == 1) {
-          final showBsm = a.surahNo != 1 && a.surahNo != 9;
-          spans.add(const WidgetSpan(child: SizedBox.shrink()));
-          dims.add(PlaceholderDimensions(size: Size(maxW, showBsm ? (96 + mid * 1.65) : 88), alignment: PlaceholderAlignment.middle));
-        }
-        spans.add(TextSpan(text: '${a.arabic} ', style: _s.getArabicStyle(size: mid, height: lineH)));
-        spans.add(const WidgetSpan(child: SizedBox.shrink()));
-        dims.add(PlaceholderDimensions(size: Size(22, mid * 1.05), alignment: PlaceholderAlignment.middle));
-        spans.add(const TextSpan(text: ' '));
-      }
-      final tp = TextPainter(text: TextSpan(children: spans), textDirection: TextDirection.rtl, textAlign: TextAlign.justify)
-        ..setPlaceholderDimensions(dims);
-      tp.layout(maxWidth: maxW);
+      final tp = _layoutMushafPainter(ayahs, mid, maxW);
       if (tp.height <= availH) { best = mid; lo = mid; } else { hi = mid; }
+    }
+
+    // Son satırda tek/kısa kelime sarkmasını önle
+    final baseTp = _layoutMushafPainter(ayahs, best, maxW);
+    final baseLines = baseTp.computeLineMetrics();
+    if (baseLines.length >= 5 && baseLines.last.width < maxW * 0.48) {
+      for (double cand = best - 0.25; cand >= math.max(11.5, best - 2.0); cand -= 0.25) {
+        final candTp = _layoutMushafPainter(ayahs, cand, maxW);
+        final candLines = candTp.computeLineMetrics();
+        if (candLines.length < baseLines.length || candLines.last.width >= maxW * 0.55) {
+          return cand;
+        }
+      }
     }
     return best;
   }
@@ -594,7 +618,8 @@ class _KuranScreenState extends State<KuranScreen> {
     final fs = fontSize ?? _arabicSize;
     final hasSajda = ayahs.any((a) => a.hasSajda);
     final spans = <InlineSpan>[];
-    for (final a in ayahs) {
+    for (int i = 0; i < ayahs.length; i++) {
+      final a = ayahs[i];
       final hi = _kelimeTakibi && _playingAyahGlobalNo == a.globalNo;
       if (a.noInSurah == 1) {
         spans.add(WidgetSpan(
@@ -603,13 +628,13 @@ class _KuranScreenState extends State<KuranScreen> {
         ));
       }
       spans.addAll(_buildHighlightedArabicSpans(
-        text: '${a.arabic} ',
-        baseStyle: _s.getArabicStyle(size: fs, height: fontSize != null ? _mushafLineH : 2.02, color: _textColor, backgroundColor: hi ? const Color(0xFFD6B872).withValues(alpha: 0.45) : null),
+        text: a.arabic,
+        baseStyle: _s.getArabicStyle(size: fs, height: fontSize != null ? _mushafLineH : 2.0, color: _textColor, backgroundColor: hi ? const Color(0xFFD6B872).withValues(alpha: 0.45) : null),
         lafzColor: _accentRose,
         onTap: () => _showAyahMealDialog(a, page),
       ));
       spans.add(WidgetSpan(alignment: PlaceholderAlignment.middle, child: GestureDetector(onTap: () => _showAyahMealDialog(a, page), child: _buildAyahBadge(a.noInSurah, highlighted: hi, size: math.max(9.0, fs * 0.46)))));
-      spans.add(const TextSpan(text: ' '));
+      if (i < ayahs.length - 1) spans.add(const TextSpan(text: ' '));
     }
     return Column(mainAxisSize: MainAxisSize.min, children: [
       if (_secdeIkaz && hasSajda)
@@ -733,7 +758,7 @@ class _KuranScreenState extends State<KuranScreen> {
                       children: [
                         ...List.generate(words.length, (idx) {
                           final w = words[idx];
-                          final c = (idx.isEven || _isLafzatullah(w.arabic)) ? _accentRose : _textColor;
+                          final c = (idx.isEven || _isHighlightedHolyWord(w.arabic)) ? _accentRose : _textColor;
                           return Column(mainAxisSize: MainAxisSize.min, children: [
                             Text(w.arabic, textDirection: TextDirection.rtl, style: _s.getArabicStyle(size: _arabicSize + 3, height: 1.55, color: c)),
                             const SizedBox(height: 2),
@@ -1315,7 +1340,7 @@ class _KuranScreenState extends State<KuranScreen> {
 
   void _openFihristSheet() {
     String query = '';
-    int tabIdx = 0; // 0: Sureler, 1: Cuzler, 2: Metin
+    int tabIdx = 0;
     showModalBottomSheet(
       context: context, isScrollControlled: true, backgroundColor: _sheetBg,
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(28))),
@@ -1631,14 +1656,14 @@ class _KuranScreenState extends State<KuranScreen> {
                           if (ayahs == null) { _fetchPage(p); return Center(child: CircularProgressIndicator(color: _accentRose)); }
                           if (_okumaModu == KuranOkumaModu.mushaf) {
                             return LayoutBuilder(builder: (ctx, box) {
-                              final maxW = math.max(120.0, box.maxWidth - 44);
-                              final maxH = math.max(160.0, box.maxHeight - 60);
+                              final maxW = math.max(120.0, box.maxWidth - 28);
+                              final maxH = math.max(160.0, box.maxHeight - 54);
                               final fitted = _fitMushafFontSize(ayahs, maxW, maxH);
                               return SizedBox(
                                 width: box.maxWidth,
                                 height: box.maxHeight,
                                 child: Padding(
-                                  padding: const EdgeInsets.fromLTRB(22, 8, 22, 52),
+                                  padding: const EdgeInsets.fromLTRB(14, 6, 14, 48),
                                   child: FittedBox(
                                     fit: BoxFit.scaleDown,
                                     alignment: Alignment.topCenter,
