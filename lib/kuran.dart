@@ -65,7 +65,7 @@ class _KuranScreenState extends State<KuranScreen> {
   bool _showTranslit = false, _dikeyAkis = false, _kelimeTakibi = true;
   bool _otoHatim = false, _secdeIkaz = true, _isFullscreen = false;
   bool _autoScrollActive = false, _isPlaying = false, _isAudioLoading = false, _downloadingJuz = false;
-  double _autoScrollSpeed = 1.0, _arabicSize = 23.0;
+  double _autoScrollSpeed = 1.0, _arabicSize = 22.0;
   int? _playingAyahGlobalNo;
   List<_KuranAyet> _playingPageAyahs = [];
   int _playingPageIndex = 0, _tapCount = 0;
@@ -84,6 +84,7 @@ class _KuranScreenState extends State<KuranScreen> {
 
   int _toDisplayPage(int apiPage) => apiPage <= 2 ? 1 : apiPage - 1;
   int _toApiPage(int displayPage) => displayPage <= 1 ? 1 : displayPage + 1;
+  double get _mushafLineH => _s.arabicFont == 'Amiri Quran' ? 2.02 : 1.90;
 
   @override
   void initState() {
@@ -125,7 +126,7 @@ class _KuranScreenState extends State<KuranScreen> {
         _kelimeTakibi = p.getBool('kuran_kelime_takibi') ?? true;
         _otoHatim = p.getBool('kuran_oto_hatim') ?? false;
         _secdeIkaz = p.getBool('kuran_secde_ikaz') ?? true;
-        _arabicSize = p.getDouble('kuran_arabic_size') ?? 23.0;
+        _arabicSize = p.getDouble('kuran_arabic_size') ?? 22.0;
         _hafizId = p.getString('kuran_hafiz') ?? 'ar.alafasy';
         if (bmRaw != null) _bookmarks = List<int>.from(jsonDecode(bmRaw));
         if (hatimRaw != null) _hatimPages = Set<int>.from(jsonDecode(hatimRaw));
@@ -491,10 +492,7 @@ class _KuranScreenState extends State<KuranScreen> {
   Widget _buildAyahBadge(int noInSurah, {bool highlighted = false, double size = 10.0}) => Container(
         margin: const EdgeInsets.symmetric(horizontal: 2.5),
         padding: const EdgeInsets.symmetric(horizontal: 5.5, vertical: 1.5),
-        decoration: BoxDecoration(
-          color: highlighted ? _accentRose : _accentGreen,
-          shape: BoxShape.circle,
-        ),
+        decoration: BoxDecoration(color: highlighted ? _accentRose : _accentGreen, shape: BoxShape.circle),
         child: Text(_toArabicDigits(noInSurah), style: _s.getLatinStyle(size: size, weight: FontWeight.w700, color: Colors.white)),
       );
 
@@ -511,17 +509,18 @@ class _KuranScreenState extends State<KuranScreen> {
     return Column(children: [
       Container(
         width: double.infinity,
-        margin: const EdgeInsets.symmetric(vertical: 4),
-        padding: const EdgeInsets.all(2),
+        margin: const EdgeInsets.symmetric(vertical: 10),
+        padding: const EdgeInsets.all(2.5),
         decoration: BoxDecoration(color: _surfaceColor.withValues(alpha: 0.45), borderRadius: BorderRadius.circular(11), border: Border.all(color: borderColor, width: 1.0)),
         child: Stack(clipBehavior: Clip.none, children: [
           Container(
             width: double.infinity,
-            padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 10),
+            padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 12),
             decoration: BoxDecoration(borderRadius: BorderRadius.circular(9), border: Border.all(color: borderColor.withValues(alpha: 0.65), width: 0.75)),
             child: Column(children: [
-              Text('سُورَةُ ${sure.arapca}', textDirection: TextDirection.rtl, style: _s.getArabicStyle(size: 18, height: 1.25, color: _textColor)),
-              Text('${sure.ad} Sûresi  •  ${sure.tur}  •  ${sure.ayetSayisi} ayet', style: _s.getLatinStyle(size: 10, weight: FontWeight.w600, color: _subTextColor)),
+              Text('سُورَةُ ${sure.arapca}', textDirection: TextDirection.rtl, style: _s.getArabicStyle(size: 18, height: 1.5, color: _textColor)),
+              const SizedBox(height: 5),
+              Text('${sure.ad} Sûresi  •  ${sure.tur}  •  ${sure.ayetSayisi} ayet', style: _s.getLatinStyle(size: 10.5, weight: FontWeight.w600, color: _subTextColor)),
             ]),
           ),
           _cornerDiamond(top: -3.5, left: -3.5), _cornerDiamond(top: -3.5, right: -3.5),
@@ -530,13 +529,13 @@ class _KuranScreenState extends State<KuranScreen> {
       ),
       if (showBismillah)
         Padding(
-          padding: const EdgeInsets.only(bottom: 3),
+          padding: const EdgeInsets.only(top: 2, bottom: 8),
           child: Directionality(
             textDirection: TextDirection.rtl,
             child: Text.rich(
               TextSpan(children: _buildHighlightedArabicSpans(
                 text: 'بِسْمِ اللّٰهِ الرَّحْمٰنِ الرَّحِيمِ',
-                baseStyle: _s.getArabicStyle(size: bsmSize, height: 1.45, color: _textColor),
+                baseStyle: _s.getArabicStyle(size: bsmSize, height: 1.65, color: _textColor),
                 lafzColor: _accentRose,
               )),
               textAlign: TextAlign.center,
@@ -563,7 +562,8 @@ class _KuranScreenState extends State<KuranScreen> {
   double _fitMushafFontSize(List<_KuranAyet> ayahs, double maxW, double maxH) {
     final hasSajda = _secdeIkaz && ayahs.any((a) => a.hasSajda);
     final availH = hasSajda ? (maxH - 34).clamp(100.0, maxH) : maxH;
-    double lo = 12.0, hi = math.min(_arabicSize + 2, 24.5);
+    final lineH = _mushafLineH;
+    double lo = 11.5, hi = math.min(_arabicSize, 23.0);
     if (hi < lo) hi = lo;
     double best = lo;
 
@@ -575,11 +575,11 @@ class _KuranScreenState extends State<KuranScreen> {
         if (a.noInSurah == 1) {
           final showBsm = a.surahNo != 1 && a.surahNo != 9;
           spans.add(const WidgetSpan(child: SizedBox.shrink()));
-          dims.add(PlaceholderDimensions(size: Size(maxW, showBsm ? (58 + mid * 1.45) : 56), alignment: PlaceholderAlignment.middle));
+          dims.add(PlaceholderDimensions(size: Size(maxW, showBsm ? (96 + mid * 1.65) : 88), alignment: PlaceholderAlignment.middle));
         }
-        spans.add(TextSpan(text: '${a.arabic} ', style: _s.getArabicStyle(size: mid, height: 1.72)));
+        spans.add(TextSpan(text: '${a.arabic} ', style: _s.getArabicStyle(size: mid, height: lineH)));
         spans.add(const WidgetSpan(child: SizedBox.shrink()));
-        dims.add(PlaceholderDimensions(size: Size(22, mid * 1.0), alignment: PlaceholderAlignment.middle));
+        dims.add(PlaceholderDimensions(size: Size(22, mid * 1.05), alignment: PlaceholderAlignment.middle));
         spans.add(const TextSpan(text: ' '));
       }
       final tp = TextPainter(text: TextSpan(children: spans), textDirection: TextDirection.rtl, textAlign: TextAlign.justify)
@@ -599,12 +599,12 @@ class _KuranScreenState extends State<KuranScreen> {
       if (a.noInSurah == 1) {
         spans.add(WidgetSpan(
           alignment: PlaceholderAlignment.middle,
-          child: _buildSureBanner(kuranSureleri[(a.surahNo - 1).clamp(0, 113)], showBismillah: a.surahNo != 1 && a.surahNo != 9, bsmSize: math.max(14.5, fs - 1.5)),
+          child: _buildSureBanner(kuranSureleri[(a.surahNo - 1).clamp(0, 113)], showBismillah: a.surahNo != 1 && a.surahNo != 9, bsmSize: math.max(14.5, fs - 1.0)),
         ));
       }
       spans.addAll(_buildHighlightedArabicSpans(
         text: '${a.arabic} ',
-        baseStyle: _s.getArabicStyle(size: fs, height: fontSize != null ? 1.72 : 1.95, color: _textColor, backgroundColor: hi ? const Color(0xFFD6B872).withValues(alpha: 0.45) : null),
+        baseStyle: _s.getArabicStyle(size: fs, height: fontSize != null ? _mushafLineH : 2.02, color: _textColor, backgroundColor: hi ? const Color(0xFFD6B872).withValues(alpha: 0.45) : null),
         lafzColor: _accentRose,
         onTap: () => _showAyahMealDialog(a, page),
       ));
@@ -638,7 +638,7 @@ class _KuranScreenState extends State<KuranScreen> {
                 child: Directionality(
                   textDirection: TextDirection.rtl,
                   child: Text.rich(TextSpan(children: [
-                    ..._buildHighlightedArabicSpans(text: '${a.arabic} ', baseStyle: _s.getArabicStyle(size: _arabicSize + 1, height: 2.0, color: _textColor), lafzColor: _accentRose),
+                    ..._buildHighlightedArabicSpans(text: '${a.arabic} ', baseStyle: _s.getArabicStyle(size: _arabicSize + 1, height: 2.05, color: _textColor), lafzColor: _accentRose),
                     WidgetSpan(alignment: PlaceholderAlignment.middle, child: _buildAyahBadge(a.noInSurah, highlighted: hi)),
                   ])),
                 ),
@@ -676,7 +676,7 @@ class _KuranScreenState extends State<KuranScreen> {
                     Directionality(
                       textDirection: TextDirection.rtl,
                       child: Text.rich(TextSpan(children: [
-                        ..._buildHighlightedArabicSpans(text: '${a.arabic} ', baseStyle: _s.getArabicStyle(size: _arabicSize, height: 1.95, color: _textColor), lafzColor: _accentRose),
+                        ..._buildHighlightedArabicSpans(text: '${a.arabic} ', baseStyle: _s.getArabicStyle(size: _arabicSize, height: 2.0, color: _textColor), lafzColor: _accentRose),
                         WidgetSpan(alignment: PlaceholderAlignment.middle, child: _buildAyahBadge(a.noInSurah, highlighted: hi)),
                       ])),
                     ),
@@ -735,7 +735,7 @@ class _KuranScreenState extends State<KuranScreen> {
                           final w = words[idx];
                           final c = (idx.isEven || _isLafzatullah(w.arabic)) ? _accentRose : _textColor;
                           return Column(mainAxisSize: MainAxisSize.min, children: [
-                            Text(w.arabic, textDirection: TextDirection.rtl, style: _s.getArabicStyle(size: _arabicSize + 3, height: 1.5, color: c)),
+                            Text(w.arabic, textDirection: TextDirection.rtl, style: _s.getArabicStyle(size: _arabicSize + 3, height: 1.55, color: c)),
                             const SizedBox(height: 2),
                             ConstrainedBox(constraints: const BoxConstraints(maxWidth: 135), child: _buildFormattedWordMeaning(w.tr, c)),
                           ]);
@@ -1042,7 +1042,7 @@ class _KuranScreenState extends State<KuranScreen> {
               const SizedBox(height: 8),
               Row(children: [
                 Text('Yazı Boyutu', style: _s.getLatinStyle(size: 13, weight: FontWeight.w600, color: _subTextColor)),
-                Expanded(child: Slider(min: 18, max: 34, activeColor: _accentRose, value: _arabicSize, onChanged: (v) => upd(() => _arabicSize = v))),
+                Expanded(child: Slider(min: 18, max: 32, activeColor: _accentRose, value: _arabicSize.clamp(18, 32), onChanged: (v) => upd(() => _arabicSize = v))),
               ]),
               SwitchListTile(contentPadding: EdgeInsets.zero, title: Text('Otomatik hatime işle', style: _s.getLatinStyle(size: 14.5, weight: FontWeight.w700, color: _textColor)), activeThumbColor: Colors.white, activeTrackColor: _accentGreen, value: _otoHatim, onChanged: (v) => upd(() => _otoHatim = v)),
               SwitchListTile(contentPadding: EdgeInsets.zero, title: Text('Secde âyeti ikazı', style: _s.getLatinStyle(size: 14.5, weight: FontWeight.w700, color: _textColor)), activeThumbColor: Colors.white, activeTrackColor: _accentGreen, value: _secdeIkaz, onChanged: (v) => upd(() => _secdeIkaz = v)),
@@ -1315,54 +1315,93 @@ class _KuranScreenState extends State<KuranScreen> {
 
   void _openFihristSheet() {
     String query = '';
+    int tabIdx = 0; // 0: Sureler, 1: Cuzler, 2: Metin
     showModalBottomSheet(
       context: context, isScrollControlled: true, backgroundColor: _sheetBg,
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(28))),
       builder: (ctx) => StatefulBuilder(builder: (ctx, setModal) {
         final q = query.trim().toLowerCase();
         final currentCuz = _cuzForPage(_currentPage).no, currentSure = _sureForPage(_currentPage).no;
-        final pageDirect = int.tryParse(q), colonMatch = RegExp(r'^(\d+):(\d+)$').firstMatch(q);
+        final pageMatch = RegExp(r'(?:sayfa\s*)?(\d+)').firstMatch(q);
+        final pageNum = pageMatch != null ? int.tryParse(pageMatch.group(1)!) : null;
+        final cuzMatch = RegExp(r'(\d+)\.\s*cüz').firstMatch(q);
+        final cuzNum = cuzMatch != null ? int.tryParse(cuzMatch.group(1)!) : null;
+        final colonMatch = RegExp(r'^(\d+):(\d+)$').firstMatch(q);
+
+        final cachedMatches = <_KuranAyet>[];
+        if (tabIdx == 2 && q.length >= 2) {
+          for (final entry in _pageCache.entries) {
+            for (final a in entry.value) {
+              if (a.turkish.toLowerCase().contains(q) || a.surahName.toLowerCase().contains(q)) {
+                cachedMatches.add(a);
+                if (cachedMatches.length >= 40) break;
+              }
+            }
+            if (cachedMatches.length >= 40) break;
+          }
+        }
+
         return SizedBox(
           height: MediaQuery.of(ctx).size.height * 0.88,
           child: Column(children: [
             const SizedBox(height: 10), _sheetHandle(),
             Padding(
-              padding: const EdgeInsets.fromLTRB(22, 14, 14, 10),
+              padding: const EdgeInsets.fromLTRB(22, 12, 14, 10),
               child: Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-                Text('Fihrist', style: _s.getLatinStyle(size: 24, weight: FontWeight.w800, color: _textColor)),
-                _closeBtn(ctx),
+                Text('Kur’ân-ı Kerîm', style: _s.getLatinStyle(size: 22, weight: FontWeight.w800, color: _textColor)),
+                IconButton(icon: Icon(Icons.close, color: _textColor), onPressed: () => Navigator.pop(ctx)),
               ]),
             ),
             Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 20),
+              padding: const EdgeInsets.symmetric(horizontal: 18),
               child: TextField(
                 style: _s.getLatinStyle(color: _textColor),
                 decoration: InputDecoration(
-                  hintText: 'Sûre, cüz, sayfa ya da 2:255', hintStyle: _s.getLatinStyle(size: 13.5, color: _subTextColor),
+                  hintText: 'Ayete git... (örn: 7. Cüz, Sayfa 15)', hintStyle: _s.getLatinStyle(size: 13.5, color: _subTextColor),
                   prefixIcon: Icon(Icons.search, color: _subTextColor), filled: true, fillColor: _surfaceColor,
-                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(18), borderSide: BorderSide.none),
+                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(24), borderSide: BorderSide.none),
                 ),
                 onChanged: (v) => setModal(() => query = v),
               ),
             ),
-            if (pageDirect != null && pageDirect >= 1 && pageDirect <= _totalPages)
+            const SizedBox(height: 10),
+            Container(
+              margin: const EdgeInsets.symmetric(horizontal: 18),
+              padding: const EdgeInsets.all(4),
+              decoration: BoxDecoration(color: _surfaceColor, borderRadius: BorderRadius.circular(14)),
+              child: Row(children: [
+                _fihristTabBtn('Sûreler', Icons.format_list_numbered_rounded, tabIdx == 0, () => setModal(() => tabIdx = 0)),
+                _fihristTabBtn('Cüzler', Icons.layers_outlined, tabIdx == 1, () => setModal(() => tabIdx = 1)),
+                _fihristTabBtn('Metin', Icons.search_rounded, tabIdx == 2, () => setModal(() => tabIdx = 2)),
+              ]),
+            ),
+            if (cuzNum != null && cuzNum >= 1 && cuzNum <= 30)
               Padding(
-                padding: const EdgeInsets.fromLTRB(20, 10, 20, 0),
+                padding: const EdgeInsets.fromLTRB(18, 10, 18, 0),
+                child: ListTile(
+                  tileColor: _accentGreen.withValues(alpha: 0.1), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                  leading: Icon(Icons.layers_outlined, color: _accentGreen),
+                  title: Text('$cuzNum. Cüz (Sayfa ${_toDisplayPage(kuranCuzleri[cuzNum - 1].baslangicSayfa)})', style: _s.getLatinStyle(weight: FontWeight.w700, color: _accentGreen)),
+                  onTap: () { Navigator.pop(ctx); _goToPage(_toDisplayPage(kuranCuzleri[cuzNum - 1].baslangicSayfa)); },
+                ),
+              )
+            else if (pageNum != null && pageNum >= 1 && pageNum <= _totalPages && colonMatch == null)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(18, 10, 18, 0),
                 child: ListTile(
                   tileColor: _accentGreen.withValues(alpha: 0.1), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
                   leading: Icon(Icons.menu_book, color: _accentGreen),
-                  title: Text('Sayfa $pageDirect sayfasına git', style: _s.getLatinStyle(weight: FontWeight.w700, color: _accentGreen)),
-                  onTap: () { Navigator.pop(ctx); _goToPage(pageDirect); },
+                  title: Text('Sayfa $pageNum sayfasına git', style: _s.getLatinStyle(weight: FontWeight.w700, color: _accentGreen)),
+                  onTap: () { Navigator.pop(ctx); _goToPage(pageNum); },
                 ),
               ),
             if (colonMatch != null)
               Builder(builder: (_) {
                 final sNo = int.tryParse(colonMatch.group(1)!) ?? 1;
                 if (sNo < 1 || sNo > 114) return const SizedBox.shrink();
-                final s = kuranSureleri[sNo - 1];
-                final dp = _toDisplayPage(s.baslangicSayfa);
+                final s = kuranSureleri[sNo - 1], dp = _toDisplayPage(s.baslangicSayfa);
                 return Padding(
-                  padding: const EdgeInsets.fromLTRB(20, 10, 20, 0),
+                  padding: const EdgeInsets.fromLTRB(18, 10, 18, 0),
                   child: ListTile(
                     tileColor: _accentGreen.withValues(alpha: 0.1), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
                     leading: Icon(Icons.bookmark, color: _accentGreen),
@@ -1371,42 +1410,59 @@ class _KuranScreenState extends State<KuranScreen> {
                   ),
                 );
               }),
-            const SizedBox(height: 8),
+            const SizedBox(height: 6),
             Expanded(
-              child: q.isNotEmpty
+              child: tabIdx == 0
                   ? ListView(
-                      padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
-                      children: kuranSureleri.where((s) => s.ad.toLowerCase().contains(q) || '${s.no}'.contains(q))
-                          .map((s) => _fihristSureRow(s, s.no == currentSure, () { Navigator.pop(ctx); _goToPage(_toDisplayPage(s.baslangicSayfa)); })).toList(),
+                      padding: const EdgeInsets.fromLTRB(0, 4, 0, 24),
+                      children: kuranSureleri
+                          .where((s) => q.isEmpty || s.ad.toLowerCase().contains(q) || '${s.no}'.contains(q))
+                          .map((s) => _fihristSureRow(s, s.no == currentSure, () { Navigator.pop(ctx); _goToPage(_toDisplayPage(s.baslangicSayfa)); }))
+                          .toList(),
                     )
-                  : ListView.builder(
-                      padding: const EdgeInsets.fromLTRB(20, 4, 20, 24), itemCount: kuranCuzleri.length,
-                      itemBuilder: (_, idx) {
-                        final c = kuranCuzleri[idx], nextStart = idx + 1 < kuranCuzleri.length ? kuranCuzleri[idx + 1].baslangicSayfa : 605;
-                        final dp = _toDisplayPage(c.baslangicSayfa);
-                        final surahs = kuranSureleri.where((s) => s.baslangicSayfa >= c.baslangicSayfa && s.baslangicSayfa < nextStart).toList();
-                        return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                          InkWell(
-                            onTap: () { Navigator.pop(ctx); _goToPage(dp); },
-                            child: Padding(
-                              padding: const EdgeInsets.symmetric(vertical: 10),
-                              child: Row(children: [
-                                Text('${c.no}. CÜZ', style: _s.getLatinStyle(size: 12.5, weight: FontWeight.w800, color: c.no == currentCuz ? _accentRose : _subTextColor)),
-                                const SizedBox(width: 10), Expanded(child: Container(height: 1, color: _subTextColor.withValues(alpha: 0.2))),
-                                const SizedBox(width: 10), Text('Sayfa $dp', style: _s.getLatinStyle(size: 12.5, color: _subTextColor)),
-                              ]),
-                            ),
-                          ),
-                          if (surahs.isEmpty)
-                            InkWell(
-                              onTap: () { Navigator.pop(ctx); _goToPage(dp); },
-                              child: Padding(padding: const EdgeInsets.only(left: 16, bottom: 10), child: Text('↪  ${c.aciklama}', style: _s.getLatinStyle(size: 14, color: _subTextColor))),
-                            )
-                          else
-                            ...surahs.map((s) => _fihristSureRow(s, s.no == currentSure, () { Navigator.pop(ctx); _goToPage(_toDisplayPage(s.baslangicSayfa)); })),
-                        ]);
-                      },
-                    ),
+                  : tabIdx == 1
+                      ? ListView.builder(
+                          padding: const EdgeInsets.fromLTRB(0, 4, 0, 24), itemCount: kuranCuzleri.length,
+                          itemBuilder: (_, idx) {
+                            final c = kuranCuzleri[idx];
+                            final startDp = _toDisplayPage(c.baslangicSayfa);
+                            final endDp = idx + 1 < kuranCuzleri.length ? _toDisplayPage(kuranCuzleri[idx + 1].baslangicSayfa) - 1 : _totalPages;
+                            final active = c.no == currentCuz;
+                            final sStr = startDp.toString().padLeft(3, '0'), eStr = endDp.toString().padLeft(3, '0');
+                            return InkWell(
+                              onTap: () { Navigator.pop(ctx); _goToPage(startDp); },
+                              child: Container(
+                                color: active ? _surfaceColor.withValues(alpha: 0.7) : Colors.transparent,
+                                padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+                                child: Row(children: [
+                                  Icon(Icons.menu_book_rounded, color: _accentRose, size: 22),
+                                  const SizedBox(width: 16),
+                                  Expanded(child: Text('${c.no}. Cüz', style: _s.getLatinStyle(size: 16, weight: FontWeight.w600, color: _textColor))),
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+                                    decoration: BoxDecoration(color: _surfaceColor, borderRadius: BorderRadius.circular(14)),
+                                    child: Text('sy. $sStr-$eStr', style: _s.getLatinStyle(size: 12.5, weight: FontWeight.w600, color: _subTextColor)),
+                                  ),
+                                ]),
+                              ),
+                            );
+                          },
+                        )
+                      : q.length < 2
+                          ? Center(child: Text('Açılmış sayfalardaki meallerde aramak için\nen az 2 harf yazın.', textAlign: TextAlign.center, style: _s.getLatinStyle(size: 14, color: _subTextColor)))
+                          : cachedMatches.isEmpty
+                              ? Center(child: Text('Açılan sayfalarda eşleşme bulunamadı.', style: _s.getLatinStyle(size: 14, color: _subTextColor)))
+                              : ListView.builder(
+                                  padding: const EdgeInsets.fromLTRB(16, 4, 16, 24), itemCount: cachedMatches.length,
+                                  itemBuilder: (_, i) {
+                                    final a = cachedMatches[i];
+                                    return ListTile(
+                                      title: Text('${a.surahName} • ${a.noInSurah}. Âyet', style: _s.getLatinStyle(size: 13.5, weight: FontWeight.w700, color: _accentRose)),
+                                      subtitle: Text(a.turkish, maxLines: 2, overflow: TextOverflow.ellipsis, style: _s.getLatinStyle(size: 13, color: _textColor)),
+                                      onTap: () { Navigator.pop(ctx); _goToPage(_toDisplayPage(kuranSureleri[a.surahNo - 1].baslangicSayfa)); },
+                                    );
+                                  },
+                                ),
             ),
           ]),
         );
@@ -1414,22 +1470,49 @@ class _KuranScreenState extends State<KuranScreen> {
     );
   }
 
-  Widget _fihristSureRow(SureBilgi s, bool active, VoidCallback onTap) => InkWell(
-        onTap: onTap, borderRadius: BorderRadius.circular(12),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 4),
-          child: Row(children: [
-            SizedBox(width: 34, child: Text('${s.no}', style: _s.getLatinStyle(size: 14, weight: FontWeight.w700, color: active ? _accentRose : _subTextColor))),
-            Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(s.ad, style: _s.getLatinStyle(size: 16.5, weight: FontWeight.w700, color: active ? _accentRose : _textColor)),
-              Text('${s.tur} • ${s.ayetSayisi} âyet', style: _s.getLatinStyle(size: 12.5, color: _subTextColor)),
-            ])),
-            Text(s.arapca, style: _s.getArabicStyle(size: 22, height: 1.4, color: _subTextColor)),
-            const SizedBox(width: 14),
-            SizedBox(width: 30, child: Text('${_toDisplayPage(s.baslangicSayfa)}', textAlign: TextAlign.right, style: _s.getLatinStyle(size: 13.5, color: _subTextColor))),
-          ]),
+  Widget _fihristTabBtn(String label, IconData icon, bool active, VoidCallback onTap) => Expanded(
+        child: GestureDetector(
+          onTap: onTap,
+          child: Container(
+            padding: const EdgeInsets.symmetric(vertical: 8),
+            decoration: BoxDecoration(
+              color: active ? _sheetBg : Colors.transparent,
+              borderRadius: BorderRadius.circular(10),
+              boxShadow: active ? const [BoxShadow(color: Color(0x14000000), blurRadius: 4)] : null,
+            ),
+            child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+              Icon(icon, size: 16, color: active ? _textColor : _subTextColor),
+              const SizedBox(width: 5),
+              Text(label, style: _s.getLatinStyle(size: 13, weight: active ? FontWeight.w700 : FontWeight.w500, color: active ? _textColor : _subTextColor)),
+            ]),
+          ),
         ),
       );
+
+  Widget _fihristSureRow(SureBilgi s, bool active, VoidCallback onTap) {
+    final dpStr = _toDisplayPage(s.baslangicSayfa).toString().padLeft(3, '0');
+    final isMekki = s.tur == 'Mekkî';
+    return InkWell(
+      onTap: onTap,
+      child: Container(
+        color: active ? _surfaceColor.withValues(alpha: 0.7) : Colors.transparent,
+        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+        child: Row(children: [
+          Icon(isMekki ? Icons.view_in_ar_rounded : Icons.mosque_outlined, color: _accentRose, size: 22),
+          const SizedBox(width: 16),
+          Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text('${s.no}. ${s.ad} Sûresi', style: _s.getLatinStyle(size: 15.5, weight: FontWeight.w600, color: _textColor)),
+            Text('${s.tur} • ${s.ayetSayisi} ayet', style: _s.getLatinStyle(size: 12.5, color: _subTextColor)),
+          ])),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+            decoration: BoxDecoration(color: _surfaceColor, borderRadius: BorderRadius.circular(14)),
+            child: Text('sy. $dpStr', style: _s.getLatinStyle(size: 12.5, weight: FontWeight.w600, color: _subTextColor)),
+          ),
+        ]),
+      ),
+    );
+  }
 
   Future<void> _downloadCurrentJuzOffline() async {
     if (_downloadingJuz) return;
@@ -1548,14 +1631,14 @@ class _KuranScreenState extends State<KuranScreen> {
                           if (ayahs == null) { _fetchPage(p); return Center(child: CircularProgressIndicator(color: _accentRose)); }
                           if (_okumaModu == KuranOkumaModu.mushaf) {
                             return LayoutBuilder(builder: (ctx, box) {
-                              final maxW = math.max(120.0, box.maxWidth - 40);
-                              final maxH = math.max(160.0, box.maxHeight - 62);
+                              final maxW = math.max(120.0, box.maxWidth - 44);
+                              final maxH = math.max(160.0, box.maxHeight - 60);
                               final fitted = _fitMushafFontSize(ayahs, maxW, maxH);
                               return SizedBox(
                                 width: box.maxWidth,
                                 height: box.maxHeight,
                                 child: Padding(
-                                  padding: const EdgeInsets.fromLTRB(20, 6, 20, 56),
+                                  padding: const EdgeInsets.fromLTRB(22, 8, 22, 52),
                                   child: FittedBox(
                                     fit: BoxFit.scaleDown,
                                     alignment: Alignment.topCenter,
