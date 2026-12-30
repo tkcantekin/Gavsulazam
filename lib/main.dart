@@ -382,11 +382,26 @@ class _HomeScreenState extends State<HomeScreen> {
     if (_kuranLastReadTs == null) return 'Okumaya başla';
     final diff = DateTime.now()
         .difference(DateTime.fromMillisecondsSinceEpoch(_kuranLastReadTs!));
-    if (diff.inMinutes < 3) return 'Az önce okundu';
+    if (diff.inMinutes < 3) return 'Az önce';
     if (diff.inHours < 1) return '${diff.inMinutes} dk önce';
-    if (diff.inDays < 1) return '${diff.inHours} saat önce';
-    if (diff.inDays == 1) return 'Dün okundu';
+    if (diff.inDays < 1) return '${diff.inHours} sa önce';
+    if (diff.inDays == 1) return 'Dün';
     return '${diff.inDays} gün önce';
+  }
+
+  List<Color> _cardGradientColors(AppSettings s) {
+    if (s.themePreset == 'logo_tema') {
+      return const [
+        Color(0xFF0E5A3D),
+        Color(0xFF0A402B),
+        Color(0xFF083222),
+      ];
+    }
+    return [
+      s.primaryColor,
+      Color.lerp(s.primaryColor, Colors.black, 0.25)!,
+      Color.lerp(s.primaryColor, Colors.black, 0.42)!,
+    ];
   }
 
   Future<void> _openKuranScreen({String? initialSheet}) async {
@@ -803,7 +818,6 @@ class _HomeScreenState extends State<HomeScreen> {
   Widget _buildKuranHeroSection(AppSettings s) {
     final sure = _sureForPage(_kuranLastPage);
     final cuz = _cuzForPage(_kuranLastPage);
-    const accentRose = Color(0xFF9E2A3B);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -816,7 +830,7 @@ class _HomeScreenState extends State<HomeScreen> {
               height: 40,
               margin: const EdgeInsets.only(top: 2, right: 10),
               decoration: BoxDecoration(
-                color: accentRose,
+                color: s.primaryColor,
                 borderRadius: BorderRadius.circular(4),
               ),
             ),
@@ -849,14 +863,10 @@ class _HomeScreenState extends State<HomeScreen> {
         Container(
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(20),
-            gradient: const LinearGradient(
+            gradient: LinearGradient(
               begin: Alignment.topLeft,
               end: Alignment.bottomRight,
-              colors: [
-                Color(0xFF0E5A3D),
-                Color(0xFF0A402B),
-                Color(0xFF083222),
-              ],
+              colors: _cardGradientColors(s),
             ),
             boxShadow: const [
               BoxShadow(
@@ -868,189 +878,167 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
           child: ClipRRect(
             borderRadius: BorderRadius.circular(20),
-            child: Stack(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Positioned(
-                  right: -12,
-                  top: -8,
-                  child: IgnorePointer(
-                    child: Opacity(
-                      opacity: 0.08,
-                      child: Text(
-                        sure.arapca,
-                        style: s.getArabicStyle(
-                          size: 112,
-                          color: Colors.white,
-                          height: 1.2,
+                InkWell(
+                  onTap: () => _openKuranScreen(),
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(18, 18, 16, 16),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.end,
+                      children: [
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 10,
+                                  vertical: 4,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: Colors.white.withValues(alpha: 0.08),
+                                  borderRadius: BorderRadius.circular(20),
+                                  border: Border.all(
+                                    color: const Color(0xFF7BB396)
+                                        .withValues(alpha: 0.45),
+                                  ),
+                                ),
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    const Icon(
+                                      Icons.history_rounded,
+                                      size: 13,
+                                      color: Color(0xFFD5EDE0),
+                                    ),
+                                    const SizedBox(width: 5),
+                                    Text(
+                                      'KALDIĞINIZ SÛRE',
+                                      style: s.getLatinStyle(
+                                        size: 10.5,
+                                        weight: FontWeight.w700,
+                                        color: const Color(0xFFD5EDE0),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              const SizedBox(height: 12),
+                              Text(
+                                '${sure.ad} Sûresi',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: s.getLatinStyle(
+                                  size: 21.5,
+                                  weight: FontWeight.w800,
+                                  color: Colors.white,
+                                ),
+                              ),
+                              const SizedBox(height: 4),
+                              Text(
+                                'Sayfa $_kuranLastPage • ${cuz.no}. Cüz • ${_formatLastReadLabel()}',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: s.getLatinStyle(
+                                  size: 12,
+                                  color: const Color(0xFFD0E3D8),
+                                ),
+                              ),
+                            ],
+                          ),
                         ),
-                      ),
+                        const SizedBox(width: 8),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 13,
+                            vertical: 9,
+                          ),
+                          decoration: BoxDecoration(
+                            color: s.secondaryColor,
+                            borderRadius: BorderRadius.circular(24),
+                            boxShadow: const [
+                              BoxShadow(
+                                color: Color(0x26000000),
+                                blurRadius: 6,
+                                offset: Offset(0, 2),
+                              ),
+                            ],
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text(
+                                'Devam et',
+                                style: s.getLatinStyle(
+                                  size: 13,
+                                  weight: FontWeight.w800,
+                                  color: const Color(0xFF1A281E),
+                                ),
+                              ),
+                              const SizedBox(width: 4),
+                              const Icon(
+                                Icons.arrow_forward_rounded,
+                                size: 15,
+                                color: Color(0xFF1A281E),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
                     ),
                   ),
                 ),
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    InkWell(
-                      onTap: () => _openKuranScreen(),
-                      child: Padding(
-                        padding: const EdgeInsets.fromLTRB(18, 18, 18, 16),
-                        child: Row(
-                          crossAxisAlignment: CrossAxisAlignment.end,
-                          children: [
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Container(
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 10,
-                                      vertical: 4,
-                                    ),
-                                    decoration: BoxDecoration(
-                                      color: Colors.white.withValues(alpha: 0.08),
-                                      borderRadius: BorderRadius.circular(20),
-                                      border: Border.all(
-                                        color: const Color(0xFF7BB396)
-                                            .withValues(alpha: 0.45),
-                                      ),
-                                    ),
-                                    child: Row(
-                                      mainAxisSize: MainAxisSize.min,
-                                      children: [
-                                        const Icon(
-                                          Icons.history_rounded,
-                                          size: 13,
-                                          color: Color(0xFFD5EDE0),
-                                        ),
-                                        const SizedBox(width: 5),
-                                        Text(
-                                          'KALDIĞINIZ SÛRE',
-                                          style: s.getLatinStyle(
-                                            size: 10.5,
-                                            weight: FontWeight.w700,
-                                            color: const Color(0xFFD5EDE0),
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                                  const SizedBox(height: 12),
-                                  Text(
-                                    '${sure.ad} Sûresi',
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: s.getLatinStyle(
-                                      size: 22,
-                                      weight: FontWeight.w800,
-                                      color: Colors.white,
-                                    ),
-                                  ),
-                                  const SizedBox(height: 4),
-                                  Text(
-                                    'Sayfa $_kuranLastPage • ${cuz.no}. Cüz • ${_formatLastReadLabel()}',
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: s.getLatinStyle(
-                                      size: 12.5,
-                                      color: const Color(0xFFD0E3D8),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                            const SizedBox(width: 10),
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 15,
-                                vertical: 10,
-                              ),
-                              decoration: BoxDecoration(
-                                color: const Color(0xFFF3DE9A),
-                                borderRadius: BorderRadius.circular(24),
-                                boxShadow: const [
-                                  BoxShadow(
-                                    color: Color(0x26000000),
-                                    blurRadius: 6,
-                                    offset: Offset(0, 2),
-                                  ),
-                                ],
-                              ),
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Text(
-                                    'Devam et',
-                                    style: s.getLatinStyle(
-                                      size: 13.5,
-                                      weight: FontWeight.w800,
-                                      color: const Color(0xFF1A281E),
-                                    ),
-                                  ),
-                                  const SizedBox(width: 5),
-                                  const Icon(
-                                    Icons.arrow_forward_rounded,
-                                    size: 16,
-                                    color: Color(0xFF1A281E),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ],
-                        ),
+                Container(
+                  decoration: BoxDecoration(
+                    color: Colors.black.withValues(alpha: 0.16),
+                    border: Border(
+                      top: BorderSide(
+                        color: Colors.white.withValues(alpha: 0.12),
                       ),
                     ),
-                    Container(
-                      decoration: BoxDecoration(
-                        color: Colors.black.withValues(alpha: 0.16),
-                        border: Border(
-                          top: BorderSide(
-                            color: Colors.white.withValues(alpha: 0.12),
-                          ),
+                  ),
+                  child: IntrinsicHeight(
+                    child: Row(
+                      children: [
+                        _kuranQuickAction(
+                          s: s,
+                          icon: Icons.bookmark_border_rounded,
+                          label: 'Okumalarım',
+                          onTap: () =>
+                              _openKuranScreen(initialSheet: 'bookmarks'),
                         ),
-                      ),
-                      child: IntrinsicHeight(
-                        child: Row(
-                          children: [
-                            _kuranQuickAction(
-                              s: s,
-                              icon: Icons.bookmark_border_rounded,
-                              label: 'Okumalarım',
-                              onTap: () =>
-                                  _openKuranScreen(initialSheet: 'bookmarks'),
-                            ),
-                            VerticalDivider(
-                              width: 1,
-                              thickness: 1,
-                              indent: 10,
-                              endIndent: 10,
-                              color: Colors.white.withValues(alpha: 0.12),
-                            ),
-                            _kuranQuickAction(
-                              s: s,
-                              icon: Icons.label_outline_rounded,
-                              label: 'Etiketlerim',
-                              onTap: () =>
-                                  _openKuranScreen(initialSheet: 'tags'),
-                            ),
-                            VerticalDivider(
-                              width: 1,
-                              thickness: 1,
-                              indent: 10,
-                              endIndent: 10,
-                              color: Colors.white.withValues(alpha: 0.12),
-                            ),
-                            _kuranQuickAction(
-                              s: s,
-                              icon: Icons.library_books_outlined,
-                              label: 'Fihrist',
-                              onTap: () =>
-                                  _openKuranScreen(initialSheet: 'fihrist'),
-                            ),
-                          ],
+                        VerticalDivider(
+                          width: 1,
+                          thickness: 1,
+                          indent: 10,
+                          endIndent: 10,
+                          color: Colors.white.withValues(alpha: 0.12),
                         ),
-                      ),
+                        _kuranQuickAction(
+                          s: s,
+                          icon: Icons.label_outline_rounded,
+                          label: 'Etiketlerim',
+                          onTap: () => _openKuranScreen(initialSheet: 'tags'),
+                        ),
+                        VerticalDivider(
+                          width: 1,
+                          thickness: 1,
+                          indent: 10,
+                          endIndent: 10,
+                          color: Colors.white.withValues(alpha: 0.12),
+                        ),
+                        _kuranQuickAction(
+                          s: s,
+                          icon: Icons.library_books_outlined,
+                          label: 'Fihrist',
+                          onTap: () =>
+                              _openKuranScreen(initialSheet: 'fihrist'),
+                        ),
+                      ],
                     ),
-                  ],
+                  ),
                 ),
               ],
             ),
@@ -1070,22 +1058,19 @@ class _HomeScreenState extends State<HomeScreen> {
       child: InkWell(
         onTap: onTap,
         child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 6),
+          padding: const EdgeInsets.symmetric(vertical: 11, horizontal: 2),
           child: Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Icon(icon, size: 17, color: const Color(0xFFF3DE9A)),
-              const SizedBox(width: 6),
-              Flexible(
-                child: Text(
-                  label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: s.getLatinStyle(
-                    size: 12.5,
-                    weight: FontWeight.w600,
-                    color: Colors.white,
-                  ),
+              Icon(icon, size: 15, color: s.secondaryColor),
+              const SizedBox(width: 4),
+              Text(
+                label,
+                maxLines: 1,
+                style: s.getLatinStyle(
+                  size: 11.5,
+                  weight: FontWeight.w600,
+                  color: Colors.white,
                 ),
               ),
             ],
@@ -1159,7 +1144,11 @@ class _HomeScreenState extends State<HomeScreen> {
         Container(
           padding: const EdgeInsets.all(18),
           decoration: BoxDecoration(
-            color: s.primaryColor,
+            gradient: LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: _cardGradientColors(s),
+            ),
             borderRadius: BorderRadius.circular(18),
             boxShadow: const [
               BoxShadow(
@@ -1187,7 +1176,7 @@ class _HomeScreenState extends State<HomeScreen> {
                       style: s.getLatinStyle(
                         size: 12,
                         weight: FontWeight.w700,
-                        color: const Color(0xFF2B210E),
+                        color: const Color(0xFF1A281E),
                       ),
                     ),
                   ),
