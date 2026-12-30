@@ -51,7 +51,7 @@ class KuranScreen extends StatefulWidget {
 }
 
 class _KuranScreenState extends State<KuranScreen> {
-  static const int _totalPages = 604;
+  static const int _totalPages = 603;
   static final RegExp _harakatRegex = RegExp(r'[\u064B-\u065F\u0670\u06D6-\u06ED]');
   final AudioPlayer _player = AudioPlayer();
 
@@ -81,6 +81,9 @@ class _KuranScreenState extends State<KuranScreen> {
   List<Map<String, dynamic>> _tags = [], _notes = [];
 
   AppSettings get _s => widget.settings;
+
+  int _toDisplayPage(int apiPage) => apiPage <= 2 ? 1 : apiPage - 1;
+  int _toApiPage(int displayPage) => displayPage <= 1 ? 1 : displayPage + 1;
 
   @override
   void initState() {
@@ -192,112 +195,142 @@ class _KuranScreenState extends State<KuranScreen> {
   Color get _accentRose => _isDark ? const Color(0xFFE06C7D) : const Color(0xFF9E2A3B);
   Color get _accentGreen => _isDark ? const Color(0xFF39A984) : const Color(0xFF157A5E);
 
-  CuzBilgi _cuzForPage(int page) => kuranCuzleri.lastWhere((c) => c.baslangicSayfa <= page, orElse: () => kuranCuzleri.first);
-  SureBilgi _sureForPage(int page) => kuranSureleri.lastWhere((s) => s.baslangicSayfa <= page, orElse: () => kuranSureleri.first);
+  CuzBilgi _cuzForPage(int displayPage) =>
+      kuranCuzleri.lastWhere((c) => _toDisplayPage(c.baslangicSayfa) <= displayPage, orElse: () => kuranCuzleri.first);
 
-  (int, int) _cuzProgress(int page) {
-    final idx = kuranCuzleri.lastIndexWhere((c) => c.baslangicSayfa <= page).clamp(0, kuranCuzleri.length - 1);
-    final next = idx + 1 < kuranCuzleri.length ? kuranCuzleri[idx + 1].baslangicSayfa : 605;
-    final total = math.max(1, next - kuranCuzleri[idx].baslangicSayfa);
-    return ((page - kuranCuzleri[idx].baslangicSayfa + 1).clamp(1, total), total);
+  SureBilgi _sureForPage(int displayPage) =>
+      kuranSureleri.lastWhere((s) => _toDisplayPage(s.baslangicSayfa) <= displayPage, orElse: () => kuranSureleri.first);
+
+  (int, int) _cuzProgress(int displayPage) {
+    final idx = kuranCuzleri.lastIndexWhere((c) => _toDisplayPage(c.baslangicSayfa) <= displayPage).clamp(0, kuranCuzleri.length - 1);
+    final start = _toDisplayPage(kuranCuzleri[idx].baslangicSayfa);
+    final next = idx + 1 < kuranCuzleri.length ? _toDisplayPage(kuranCuzleri[idx + 1].baslangicSayfa) : (_totalPages + 1);
+    final total = math.max(1, next - start);
+    return ((displayPage - start + 1).clamp(1, total), total);
   }
 
-  (int, int) _sureProgress(int page) {
-    final idx = kuranSureleri.lastIndexWhere((s) => s.baslangicSayfa <= page).clamp(0, kuranSureleri.length - 1);
-    final next = idx + 1 < kuranSureleri.length ? kuranSureleri[idx + 1].baslangicSayfa : 605;
-    final total = math.max(1, next - kuranSureleri[idx].baslangicSayfa);
-    return ((page - kuranSureleri[idx].baslangicSayfa + 1).clamp(1, total), total);
+  (int, int) _sureProgress(int displayPage) {
+    final idx = kuranSureleri.lastIndexWhere((s) => _toDisplayPage(s.baslangicSayfa) <= displayPage).clamp(0, kuranSureleri.length - 1);
+    final start = _toDisplayPage(kuranSureleri[idx].baslangicSayfa);
+    final next = idx + 1 < kuranSureleri.length ? _toDisplayPage(kuranSureleri[idx + 1].baslangicSayfa) : (_totalPages + 1);
+    final total = math.max(1, next - start);
+    return ((displayPage - start + 1).clamp(1, total), total);
   }
 
   String _sureTrAd(int surahNo) => (surahNo >= 1 && surahNo <= kuranSureleri.length) ? kuranSureleri[surahNo - 1].ad : 'Sûre $surahNo';
 
-  Future<List<_KuranAyet>> _fetchPage(int page, {bool forceRefresh = false}) async {
-    if (!forceRefresh && _pageCache.containsKey(page)) return _pageCache[page]!;
-    if (_loadingPages.contains(page)) return [];
-    _loadingPages.add(page);
+  Future<List<_KuranAyet>> _fetchRawApiPage(int apiPage) async {
+    final prefs = await SharedPreferences.getInstance();
+    String? arRaw = prefs.getString('kuran_ar_p$apiPage');
+    final trCacheKey = 'kuran_${_mealId}_p$apiPage';
+    String? trRaw = prefs.getString(trCacheKey) ?? (_mealId == 'tr.diyanet' ? prefs.getString('kuran_tr_p$apiPage') : null);
+    String? tlRaw = _showTranslit ? prefs.getString('kuran_translit_p$apiPage') : null;
+
+    if (arRaw == null) {
+      final r = await http.get(Uri.parse('https://api.alquran.cloud/v1/page/$apiPage/quran-uthmani')).timeout(const Duration(seconds: 12));
+      if (r.statusCode == 200) { arRaw = r.body; await prefs.setString('kuran_ar_p$apiPage', arRaw); }
+    }
+    if (trRaw == null) {
+      final r = await http.get(Uri.parse('https://api.alquran.cloud/v1/page/$apiPage/$_mealId')).timeout(const Duration(seconds: 12));
+      if (r.statusCode == 200) { trRaw = r.body; await prefs.setString(trCacheKey, trRaw); }
+    }
+    if (_showTranslit && tlRaw == null) {
+      try {
+        final r = await http.get(Uri.parse('https://api.alquran.cloud/v1/page/$apiPage/tr.transliteration')).timeout(const Duration(seconds: 10));
+        if (r.statusCode == 200) { tlRaw = r.body; await prefs.setString('kuran_translit_p$apiPage', tlRaw); }
+      } catch (_) {}
+    }
+    if (arRaw == null) return [];
+
+    final List arAyahs = jsonDecode(arRaw)['data']['ayahs'] as List;
+    final List trAyahs = trRaw != null ? (jsonDecode(trRaw)['data']['ayahs'] as List) : [];
+    final List tlAyahs = tlRaw != null ? (jsonDecode(tlRaw)['data']['ayahs'] as List) : [];
+    final parsed = <_KuranAyet>[];
+    for (int i = 0; i < arAyahs.length; i++) {
+      final a = arAyahs[i];
+      final sNo = (a['surah']?['number'] as int?) ?? 1;
+      var text = (a['text'] ?? '').toString().trim();
+      final noInSurah = (a['numberInSurah'] as int?) ?? 1;
+      if (noInSurah == 1 && sNo != 1 && sNo != 9) {
+        const b1 = 'بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ', b2 = 'بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ';
+        if (text.startsWith(b1)) text = text.substring(b1.length).trim();
+        else if (text.startsWith(b2)) text = text.substring(b2.length).trim();
+      }
+      final sv = a['sajda'];
+      parsed.add(_KuranAyet(
+        globalNo: (a['number'] as int?) ?? 1, noInSurah: noInSurah, surahNo: sNo,
+        surahName: _sureTrAd(sNo), arabic: text,
+        turkish: i < trAyahs.length ? (trAyahs[i]['text'] ?? '').toString().trim() : '',
+        transliteration: i < tlAyahs.length ? (tlAyahs[i]['text'] ?? '').toString().trim() : '',
+        hasSajda: sv is Map || sv == true,
+      ));
+    }
+    return parsed;
+  }
+
+  Future<List<_KuranAyet>> _fetchPage(int displayPage, {bool forceRefresh = false}) async {
+    if (!forceRefresh && _pageCache.containsKey(displayPage)) return _pageCache[displayPage]!;
+    if (_loadingPages.contains(displayPage)) return [];
+    _loadingPages.add(displayPage);
     try {
-      final prefs = await SharedPreferences.getInstance();
-      String? arRaw = prefs.getString('kuran_ar_p$page');
-      final trCacheKey = 'kuran_${_mealId}_p$page';
-      String? trRaw = prefs.getString(trCacheKey) ?? (_mealId == 'tr.diyanet' ? prefs.getString('kuran_tr_p$page') : null);
-      String? tlRaw = _showTranslit ? prefs.getString('kuran_translit_p$page') : null;
-
-      if (arRaw == null) {
-        final r = await http.get(Uri.parse('https://api.alquran.cloud/v1/page/$page/quran-uthmani')).timeout(const Duration(seconds: 12));
-        if (r.statusCode == 200) { arRaw = r.body; await prefs.setString('kuran_ar_p$page', arRaw); }
+      List<_KuranAyet> parsed;
+      if (displayPage == 1) {
+        final p1 = await _fetchRawApiPage(1);
+        final p2 = await _fetchRawApiPage(2);
+        parsed = [...p1, ...p2];
+      } else {
+        parsed = await _fetchRawApiPage(_toApiPage(displayPage));
       }
-      if (trRaw == null) {
-        final r = await http.get(Uri.parse('https://api.alquran.cloud/v1/page/$page/$_mealId')).timeout(const Duration(seconds: 12));
-        if (r.statusCode == 200) { trRaw = r.body; await prefs.setString(trCacheKey, trRaw); }
-      }
-      if (_showTranslit && tlRaw == null) {
-        try {
-          final r = await http.get(Uri.parse('https://api.alquran.cloud/v1/page/$page/tr.transliteration')).timeout(const Duration(seconds: 10));
-          if (r.statusCode == 200) { tlRaw = r.body; await prefs.setString('kuran_translit_p$page', tlRaw); }
-        } catch (_) {}
-      }
-
-      if (arRaw != null) {
-        final List arAyahs = jsonDecode(arRaw)['data']['ayahs'] as List;
-        final List trAyahs = trRaw != null ? (jsonDecode(trRaw)['data']['ayahs'] as List) : [];
-        final List tlAyahs = tlRaw != null ? (jsonDecode(tlRaw)['data']['ayahs'] as List) : [];
-        final parsed = <_KuranAyet>[];
-        for (int i = 0; i < arAyahs.length; i++) {
-          final a = arAyahs[i];
-          final sNo = (a['surah']?['number'] as int?) ?? 1;
-          var text = (a['text'] ?? '').toString().trim();
-          final noInSurah = (a['numberInSurah'] as int?) ?? 1;
-          if (noInSurah == 1 && sNo != 1 && sNo != 9) {
-            const b1 = 'بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ', b2 = 'بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ';
-            if (text.startsWith(b1)) text = text.substring(b1.length).trim();
-            else if (text.startsWith(b2)) text = text.substring(b2.length).trim();
-          }
-          final sv = a['sajda'];
-          parsed.add(_KuranAyet(
-            globalNo: (a['number'] as int?) ?? 1, noInSurah: noInSurah, surahNo: sNo,
-            surahName: _sureTrAd(sNo), arabic: text,
-            turkish: i < trAyahs.length ? (trAyahs[i]['text'] ?? '').toString().trim() : '',
-            transliteration: i < tlAyahs.length ? (tlAyahs[i]['text'] ?? '').toString().trim() : '',
-            hasSajda: sv is Map || sv == true,
-          ));
-        }
-        _pageCache[page] = parsed;
+      if (parsed.isNotEmpty) {
+        _pageCache[displayPage] = parsed;
         if (mounted) setState(() {});
         return parsed;
       }
-    } catch (_) {} finally { _loadingPages.remove(page); }
+    } catch (_) {} finally { _loadingPages.remove(displayPage); }
     return [];
   }
 
-  Future<Map<String, List<_KelimeParcasi>>> _fetchWordByWordPage(int page) async {
-    if (_wbwCache.containsKey(page)) return _wbwCache[page]!;
-    if (_loadingWbwPages.contains(page)) return {};
-    _loadingWbwPages.add(page);
-    try {
-      final prefs = await SharedPreferences.getInstance();
-      final key = 'kuran_wbw_tr_p$page';
-      String? raw = prefs.getString(key);
-      if (raw == null) {
-        final r = await http.get(Uri.parse('https://api.quran.com/api/v4/verses/by_page/$page?language=tr&words=true&word_fields=text_uthmani')).timeout(const Duration(seconds: 14));
-        if (r.statusCode == 200) { raw = r.body; await prefs.setString(key, raw); }
+  Future<Map<String, List<_KelimeParcasi>>> _fetchRawWbwApiPage(int apiPage) async {
+    final prefs = await SharedPreferences.getInstance();
+    final key = 'kuran_wbw_tr_p$apiPage';
+    String? raw = prefs.getString(key);
+    if (raw == null) {
+      final r = await http.get(Uri.parse('https://api.quran.com/api/v4/verses/by_page/$apiPage?language=tr&words=true&word_fields=text_uthmani')).timeout(const Duration(seconds: 14));
+      if (r.statusCode == 200) { raw = r.body; await prefs.setString(key, raw); }
+    }
+    if (raw == null) return {};
+    final map = <String, List<_KelimeParcasi>>{};
+    for (final v in (jsonDecode(raw)['verses'] as List? ?? [])) {
+      final list = <_KelimeParcasi>[];
+      for (final w in (v['words'] as List? ?? [])) {
+        if ((w['char_type_name'] ?? '').toString() == 'end') continue;
+        final ar = (w['text_uthmani'] ?? w['text'] ?? '').toString().trim();
+        final tr = (w['translation']?['text'] ?? '').toString().trim();
+        if (ar.isNotEmpty) list.add(_KelimeParcasi(arabic: ar, tr: tr));
       }
-      if (raw != null) {
-        final map = <String, List<_KelimeParcasi>>{};
-        for (final v in (jsonDecode(raw)['verses'] as List? ?? [])) {
-          final list = <_KelimeParcasi>[];
-          for (final w in (v['words'] as List? ?? [])) {
-            if ((w['char_type_name'] ?? '').toString() == 'end') continue;
-            final ar = (w['text_uthmani'] ?? w['text'] ?? '').toString().trim();
-            final tr = (w['translation']?['text'] ?? '').toString().trim();
-            if (ar.isNotEmpty) list.add(_KelimeParcasi(arabic: ar, tr: tr));
-          }
-          map[(v['verse_key'] ?? '').toString()] = list;
-        }
-        _wbwCache[page] = map;
+      map[(v['verse_key'] ?? '').toString()] = list;
+    }
+    return map;
+  }
+
+  Future<Map<String, List<_KelimeParcasi>>> _fetchWordByWordPage(int displayPage) async {
+    if (_wbwCache.containsKey(displayPage)) return _wbwCache[displayPage]!;
+    if (_loadingWbwPages.contains(displayPage)) return {};
+    _loadingWbwPages.add(displayPage);
+    try {
+      final map = <String, List<_KelimeParcasi>>{};
+      if (displayPage == 1) {
+        map.addAll(await _fetchRawWbwApiPage(1));
+        map.addAll(await _fetchRawWbwApiPage(2));
+      } else {
+        map.addAll(await _fetchRawWbwApiPage(_toApiPage(displayPage)));
+      }
+      if (map.isNotEmpty) {
+        _wbwCache[displayPage] = map;
         if (mounted) setState(() {});
         return map;
       }
-    } catch (_) {} finally { _loadingWbwPages.remove(page); }
+    } catch (_) {} finally { _loadingWbwPages.remove(displayPage); }
     return {};
   }
 
@@ -362,7 +395,7 @@ class _KuranScreenState extends State<KuranScreen> {
     await (await SharedPreferences.getInstance()).setString('kuran_hatim_pages', jsonEncode(_hatimPages.toList()));
     if (!silent && mounted) {
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-        content: Text(already ? 'Sayfa $page hatimden çıkarıldı (${_hatimPages.length}/604).' : 'Sayfa $page hatime işlendi (${_hatimPages.length}/604).'),
+        content: Text(already ? 'Sayfa $page hatimden çıkarıldı (${_hatimPages.length}/$_totalPages).' : 'Sayfa $page hatime işlendi (${_hatimPages.length}/$_totalPages).'),
         duration: const Duration(seconds: 2),
       ));
     }
@@ -380,18 +413,21 @@ class _KuranScreenState extends State<KuranScreen> {
     await _playCurrentIndex();
   }
 
-  Future<void> _loadAudioUrlsForPage(int page) async {
-    try {
-      final res = await http.get(Uri.parse('https://api.alquran.cloud/v1/page/$page/$_hafizId')).timeout(const Duration(seconds: 10));
-      if (res.statusCode == 200) {
-        final map = <int, String>{};
-        for (final a in (jsonDecode(res.body)['data']['ayahs'] as List)) {
-          final gNo = a['number'] as int?; final url = (a['audio'] ?? '').toString();
-          if (gNo != null && url.isNotEmpty) map[gNo] = url;
+  Future<void> _loadAudioUrlsForPage(int displayPage) async {
+    final apiPages = displayPage == 1 ? [1, 2] : [_toApiPage(displayPage)];
+    final map = <int, String>{};
+    for (final ap in apiPages) {
+      try {
+        final res = await http.get(Uri.parse('https://api.alquran.cloud/v1/page/$ap/$_hafizId')).timeout(const Duration(seconds: 10));
+        if (res.statusCode == 200) {
+          for (final a in (jsonDecode(res.body)['data']['ayahs'] as List)) {
+            final gNo = a['number'] as int?; final url = (a['audio'] ?? '').toString();
+            if (gNo != null && url.isNotEmpty) map[gNo] = url;
+          }
         }
-        _pageAudioUrls = map;
-      }
-    } catch (_) {}
+      } catch (_) {}
+    }
+    if (map.isNotEmpty) _pageAudioUrls = map;
   }
 
   Future<void> _playCurrentIndex() async {
@@ -452,13 +488,12 @@ class _KuranScreenState extends State<KuranScreen> {
     ];
   }
 
-  Widget _buildAyahBadge(int noInSurah, {bool highlighted = false, double size = 11.0}) => Container(
-        margin: const EdgeInsets.symmetric(horizontal: 3),
-        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+  Widget _buildAyahBadge(int noInSurah, {bool highlighted = false, double size = 10.0}) => Container(
+        margin: const EdgeInsets.symmetric(horizontal: 2.5),
+        padding: const EdgeInsets.symmetric(horizontal: 5.5, vertical: 1.5),
         decoration: BoxDecoration(
           color: highlighted ? _accentRose : _accentGreen,
           shape: BoxShape.circle,
-          boxShadow: const [BoxShadow(color: Color(0x1A000000), blurRadius: 2, offset: Offset(0, 1))],
         ),
         child: Text(_toArabicDigits(noInSurah), style: _s.getLatinStyle(size: size, weight: FontWeight.w700, color: Colors.white)),
       );
@@ -467,42 +502,41 @@ class _KuranScreenState extends State<KuranScreen> {
         top: top, bottom: bottom, left: left, right: right,
         child: Transform.rotate(
           angle: math.pi / 4,
-          child: Container(width: 6, height: 6, decoration: BoxDecoration(color: _accentRose.withValues(alpha: 0.75), borderRadius: BorderRadius.circular(1))),
+          child: Container(width: 5.5, height: 5.5, decoration: BoxDecoration(color: _accentRose.withValues(alpha: 0.75), borderRadius: BorderRadius.circular(1))),
         ),
       );
 
-  Widget _buildSureBanner(SureBilgi sure, {bool showBismillah = true, double bsmSize = 19.0}) {
+  Widget _buildSureBanner(SureBilgi sure, {bool showBismillah = true, double bsmSize = 18.0}) {
     final borderColor = _accentRose.withValues(alpha: 0.45);
     return Column(children: [
       Container(
         width: double.infinity,
-        margin: const EdgeInsets.symmetric(vertical: 6),
-        padding: const EdgeInsets.all(2.5),
-        decoration: BoxDecoration(color: _surfaceColor.withValues(alpha: 0.5), borderRadius: BorderRadius.circular(12), border: Border.all(color: borderColor, width: 1.1)),
+        margin: const EdgeInsets.symmetric(vertical: 4),
+        padding: const EdgeInsets.all(2),
+        decoration: BoxDecoration(color: _surfaceColor.withValues(alpha: 0.45), borderRadius: BorderRadius.circular(11), border: Border.all(color: borderColor, width: 1.0)),
         child: Stack(clipBehavior: Clip.none, children: [
           Container(
             width: double.infinity,
-            padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 12),
-            decoration: BoxDecoration(borderRadius: BorderRadius.circular(9.5), border: Border.all(color: borderColor.withValues(alpha: 0.65), width: 0.8)),
+            padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 10),
+            decoration: BoxDecoration(borderRadius: BorderRadius.circular(9), border: Border.all(color: borderColor.withValues(alpha: 0.65), width: 0.75)),
             child: Column(children: [
-              Text('سُورَةُ ${sure.arapca}', textDirection: TextDirection.rtl, style: _s.getArabicStyle(size: 20, height: 1.3, color: _textColor)),
-              const SizedBox(height: 1),
-              Text('${sure.ad} Sûresi  •  ${sure.tur}  •  ${sure.ayetSayisi} ayet', style: _s.getLatinStyle(size: 11, weight: FontWeight.w600, color: _subTextColor)),
+              Text('سُورَةُ ${sure.arapca}', textDirection: TextDirection.rtl, style: _s.getArabicStyle(size: 18, height: 1.25, color: _textColor)),
+              Text('${sure.ad} Sûresi  •  ${sure.tur}  •  ${sure.ayetSayisi} ayet', style: _s.getLatinStyle(size: 10, weight: FontWeight.w600, color: _subTextColor)),
             ]),
           ),
-          _cornerDiamond(top: -4, left: -4), _cornerDiamond(top: -4, right: -4),
-          _cornerDiamond(bottom: -4, left: -4), _cornerDiamond(bottom: -4, right: -4),
+          _cornerDiamond(top: -3.5, left: -3.5), _cornerDiamond(top: -3.5, right: -3.5),
+          _cornerDiamond(bottom: -3.5, left: -3.5), _cornerDiamond(bottom: -3.5, right: -3.5),
         ]),
       ),
       if (showBismillah)
         Padding(
-          padding: const EdgeInsets.only(bottom: 6),
+          padding: const EdgeInsets.only(bottom: 3),
           child: Directionality(
             textDirection: TextDirection.rtl,
             child: Text.rich(
               TextSpan(children: _buildHighlightedArabicSpans(
                 text: 'بِسْمِ اللّٰهِ الرَّحْمٰنِ الرَّحِيمِ',
-                baseStyle: _s.getArabicStyle(size: bsmSize, height: 1.55, color: _textColor),
+                baseStyle: _s.getArabicStyle(size: bsmSize, height: 1.45, color: _textColor),
                 lafzColor: _accentRose,
               )),
               textAlign: TextAlign.center,
@@ -528,8 +562,8 @@ class _KuranScreenState extends State<KuranScreen> {
 
   double _fitMushafFontSize(List<_KuranAyet> ayahs, double maxW, double maxH) {
     final hasSajda = _secdeIkaz && ayahs.any((a) => a.hasSajda);
-    final availH = hasSajda ? (maxH - 36).clamp(100.0, maxH) : maxH;
-    double lo = 12.0, hi = math.min(_arabicSize + 3, 27.0);
+    final availH = hasSajda ? (maxH - 34).clamp(100.0, maxH) : maxH;
+    double lo = 12.0, hi = math.min(_arabicSize + 2, 24.5);
     if (hi < lo) hi = lo;
     double best = lo;
 
@@ -541,11 +575,11 @@ class _KuranScreenState extends State<KuranScreen> {
         if (a.noInSurah == 1) {
           final showBsm = a.surahNo != 1 && a.surahNo != 9;
           spans.add(const WidgetSpan(child: SizedBox.shrink()));
-          dims.add(PlaceholderDimensions(size: Size(maxW, showBsm ? (74 + mid * 1.6) : 72), alignment: PlaceholderAlignment.middle));
+          dims.add(PlaceholderDimensions(size: Size(maxW, showBsm ? (58 + mid * 1.45) : 56), alignment: PlaceholderAlignment.middle));
         }
-        spans.add(TextSpan(text: '${a.arabic} ', style: _s.getArabicStyle(size: mid, height: 1.82)));
+        spans.add(TextSpan(text: '${a.arabic} ', style: _s.getArabicStyle(size: mid, height: 1.72)));
         spans.add(const WidgetSpan(child: SizedBox.shrink()));
-        dims.add(PlaceholderDimensions(size: Size(25, mid * 1.05), alignment: PlaceholderAlignment.middle));
+        dims.add(PlaceholderDimensions(size: Size(22, mid * 1.0), alignment: PlaceholderAlignment.middle));
         spans.add(const TextSpan(text: ' '));
       }
       final tp = TextPainter(text: TextSpan(children: spans), textDirection: TextDirection.rtl, textAlign: TextAlign.justify)
@@ -565,25 +599,25 @@ class _KuranScreenState extends State<KuranScreen> {
       if (a.noInSurah == 1) {
         spans.add(WidgetSpan(
           alignment: PlaceholderAlignment.middle,
-          child: _buildSureBanner(kuranSureleri[(a.surahNo - 1).clamp(0, 113)], showBismillah: a.surahNo != 1 && a.surahNo != 9, bsmSize: math.max(15.0, fs - 1.5)),
+          child: _buildSureBanner(kuranSureleri[(a.surahNo - 1).clamp(0, 113)], showBismillah: a.surahNo != 1 && a.surahNo != 9, bsmSize: math.max(14.5, fs - 1.5)),
         ));
       }
       spans.addAll(_buildHighlightedArabicSpans(
         text: '${a.arabic} ',
-        baseStyle: _s.getArabicStyle(size: fs, height: fontSize != null ? 1.82 : 2.0, color: _textColor, backgroundColor: hi ? const Color(0xFFD6B872).withValues(alpha: 0.45) : null),
+        baseStyle: _s.getArabicStyle(size: fs, height: fontSize != null ? 1.72 : 1.95, color: _textColor, backgroundColor: hi ? const Color(0xFFD6B872).withValues(alpha: 0.45) : null),
         lafzColor: _accentRose,
         onTap: () => _showAyahMealDialog(a, page),
       ));
-      spans.add(WidgetSpan(alignment: PlaceholderAlignment.middle, child: GestureDetector(onTap: () => _showAyahMealDialog(a, page), child: _buildAyahBadge(a.noInSurah, highlighted: hi, size: math.max(9.5, fs * 0.5)))));
+      spans.add(WidgetSpan(alignment: PlaceholderAlignment.middle, child: GestureDetector(onTap: () => _showAyahMealDialog(a, page), child: _buildAyahBadge(a.noInSurah, highlighted: hi, size: math.max(9.0, fs * 0.46)))));
       spans.add(const TextSpan(text: ' '));
     }
     return Column(mainAxisSize: MainAxisSize.min, children: [
       if (_secdeIkaz && hasSajda)
         Container(
-          margin: const EdgeInsets.only(bottom: 6),
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+          margin: const EdgeInsets.only(bottom: 4),
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 3),
           decoration: BoxDecoration(color: _accentGreen.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(20)),
-          child: Text('Bu sayfada Secde Âyeti bulunmaktadır', style: _s.getLatinStyle(size: 11.5, weight: FontWeight.w700, color: _accentGreen)),
+          child: Text('Bu sayfada Secde Âyeti bulunmaktadır', style: _s.getLatinStyle(size: 11, weight: FontWeight.w700, color: _accentGreen)),
         ),
       Directionality(textDirection: TextDirection.rtl, child: Text.rich(TextSpan(children: spans), textAlign: TextAlign.justify)),
     ]);
@@ -1057,7 +1091,7 @@ class _KuranScreenState extends State<KuranScreen> {
             child: Column(mainAxisSize: MainAxisSize.min, children: [
               Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
                 Text('Ayraçlar & Hatim', style: _s.getLatinStyle(size: 20, weight: FontWeight.w800, color: _textColor)),
-                Text('Hatim: ${_hatimPages.length}/604', style: _s.getLatinStyle(size: 13, weight: FontWeight.w700, color: _accentGreen)),
+                Text('Hatim: ${_hatimPages.length}/$_totalPages', style: _s.getLatinStyle(size: 13, weight: FontWeight.w700, color: _accentGreen)),
               ]),
               const SizedBox(height: 12),
               Row(children: [
@@ -1326,13 +1360,14 @@ class _KuranScreenState extends State<KuranScreen> {
                 final sNo = int.tryParse(colonMatch.group(1)!) ?? 1;
                 if (sNo < 1 || sNo > 114) return const SizedBox.shrink();
                 final s = kuranSureleri[sNo - 1];
+                final dp = _toDisplayPage(s.baslangicSayfa);
                 return Padding(
                   padding: const EdgeInsets.fromLTRB(20, 10, 20, 0),
                   child: ListTile(
                     tileColor: _accentGreen.withValues(alpha: 0.1), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
                     leading: Icon(Icons.bookmark, color: _accentGreen),
-                    title: Text('${s.ad} Sûresi (Sayfa ${s.baslangicSayfa})', style: _s.getLatinStyle(weight: FontWeight.w700, color: _accentGreen)),
-                    onTap: () { Navigator.pop(ctx); _goToPage(s.baslangicSayfa); },
+                    title: Text('${s.ad} Sûresi (Sayfa $dp)', style: _s.getLatinStyle(weight: FontWeight.w700, color: _accentGreen)),
+                    onTap: () { Navigator.pop(ctx); _goToPage(dp); },
                   ),
                 );
               }),
@@ -1342,32 +1377,33 @@ class _KuranScreenState extends State<KuranScreen> {
                   ? ListView(
                       padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
                       children: kuranSureleri.where((s) => s.ad.toLowerCase().contains(q) || '${s.no}'.contains(q))
-                          .map((s) => _fihristSureRow(s, s.no == currentSure, () { Navigator.pop(ctx); _goToPage(s.baslangicSayfa); })).toList(),
+                          .map((s) => _fihristSureRow(s, s.no == currentSure, () { Navigator.pop(ctx); _goToPage(_toDisplayPage(s.baslangicSayfa)); })).toList(),
                     )
                   : ListView.builder(
                       padding: const EdgeInsets.fromLTRB(20, 4, 20, 24), itemCount: kuranCuzleri.length,
                       itemBuilder: (_, idx) {
                         final c = kuranCuzleri[idx], nextStart = idx + 1 < kuranCuzleri.length ? kuranCuzleri[idx + 1].baslangicSayfa : 605;
+                        final dp = _toDisplayPage(c.baslangicSayfa);
                         final surahs = kuranSureleri.where((s) => s.baslangicSayfa >= c.baslangicSayfa && s.baslangicSayfa < nextStart).toList();
                         return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                           InkWell(
-                            onTap: () { Navigator.pop(ctx); _goToPage(c.baslangicSayfa); },
+                            onTap: () { Navigator.pop(ctx); _goToPage(dp); },
                             child: Padding(
                               padding: const EdgeInsets.symmetric(vertical: 10),
                               child: Row(children: [
                                 Text('${c.no}. CÜZ', style: _s.getLatinStyle(size: 12.5, weight: FontWeight.w800, color: c.no == currentCuz ? _accentRose : _subTextColor)),
                                 const SizedBox(width: 10), Expanded(child: Container(height: 1, color: _subTextColor.withValues(alpha: 0.2))),
-                                const SizedBox(width: 10), Text('Sayfa ${c.baslangicSayfa}', style: _s.getLatinStyle(size: 12.5, color: _subTextColor)),
+                                const SizedBox(width: 10), Text('Sayfa $dp', style: _s.getLatinStyle(size: 12.5, color: _subTextColor)),
                               ]),
                             ),
                           ),
                           if (surahs.isEmpty)
                             InkWell(
-                              onTap: () { Navigator.pop(ctx); _goToPage(c.baslangicSayfa); },
+                              onTap: () { Navigator.pop(ctx); _goToPage(dp); },
                               child: Padding(padding: const EdgeInsets.only(left: 16, bottom: 10), child: Text('↪  ${c.aciklama}', style: _s.getLatinStyle(size: 14, color: _subTextColor))),
                             )
                           else
-                            ...surahs.map((s) => _fihristSureRow(s, s.no == currentSure, () { Navigator.pop(ctx); _goToPage(s.baslangicSayfa); })),
+                            ...surahs.map((s) => _fihristSureRow(s, s.no == currentSure, () { Navigator.pop(ctx); _goToPage(_toDisplayPage(s.baslangicSayfa)); })),
                         ]);
                       },
                     ),
@@ -1390,7 +1426,7 @@ class _KuranScreenState extends State<KuranScreen> {
             ])),
             Text(s.arapca, style: _s.getArabicStyle(size: 22, height: 1.4, color: _subTextColor)),
             const SizedBox(width: 14),
-            SizedBox(width: 30, child: Text('${s.baslangicSayfa}', textAlign: TextAlign.right, style: _s.getLatinStyle(size: 13.5, color: _subTextColor))),
+            SizedBox(width: 30, child: Text('${_toDisplayPage(s.baslangicSayfa)}', textAlign: TextAlign.right, style: _s.getLatinStyle(size: 13.5, color: _subTextColor))),
           ]),
         ),
       );
@@ -1398,11 +1434,12 @@ class _KuranScreenState extends State<KuranScreen> {
   Future<void> _downloadCurrentJuzOffline() async {
     if (_downloadingJuz) return;
     final cuz = _cuzForPage(_currentPage);
-    final nextIdx = kuranCuzleri.indexWhere((c) => c.no == cuz.no) + 1;
-    final endPage = nextIdx < kuranCuzleri.length ? kuranCuzleri[nextIdx].baslangicSayfa - 1 : 604;
+    final idx = kuranCuzleri.indexWhere((c) => c.no == cuz.no);
+    final startDp = _toDisplayPage(cuz.baslangicSayfa);
+    final endDp = idx + 1 < kuranCuzleri.length ? _toDisplayPage(kuranCuzleri[idx + 1].baslangicSayfa) - 1 : _totalPages;
     setState(() => _downloadingJuz = true);
-    if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('${cuz.no}. Cüz (${cuz.baslangicSayfa}-$endPage) çevrimdışı için indiriliyor...')));
-    for (int p = cuz.baslangicSayfa; p <= endPage; p++) { await _fetchPage(p); }
+    if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('${cuz.no}. Cüz ($startDp-$endDp) çevrimdışı için indiriliyor...')));
+    for (int p = startDp; p <= endDp; p++) { await _fetchPage(p); }
     if (mounted) {
       setState(() => _downloadingJuz = false);
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('${cuz.no}. Cüz indirildi! İnternetsiz okuyabilirsiniz.')));
@@ -1454,6 +1491,10 @@ class _KuranScreenState extends State<KuranScreen> {
   Widget build(BuildContext context) {
     final cuz = _cuzForPage(_currentPage), cuzProg = _cuzProgress(_currentPage);
     final sure = _sureForPage(_currentPage), sureProg = _sureProgress(_currentPage);
+    final titleText = (sure.no == 1 && _currentPage == 1)
+        ? '1. Fâtiha Sûresi'
+        : '${sure.no}. ${sure.ad} Sûresi (${sureProg.$1}/${sureProg.$2})';
+
     return Scaffold(
       backgroundColor: _bgColor,
       body: SafeArea(
@@ -1461,27 +1502,27 @@ class _KuranScreenState extends State<KuranScreen> {
           Column(children: [
             if (!_isFullscreen)
               Padding(
-                padding: const EdgeInsets.fromLTRB(6, 6, 12, 6),
+                padding: const EdgeInsets.fromLTRB(4, 4, 10, 4),
                 child: Row(children: [
                   IconButton(icon: Icon(Icons.arrow_back_rounded, color: _textColor), onPressed: () { _stopAudio(); Navigator.pop(context); }),
                   Expanded(
                     child: InkWell(
                       onTap: _openFihristSheet,
                       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                        Text('${sure.no}. ${sure.ad} Sûresi (${sureProg.$1}/${sureProg.$2})', maxLines: 1, overflow: TextOverflow.ellipsis, style: _s.getLatinStyle(size: 16.5, weight: FontWeight.w800, color: _textColor)),
-                        Text('Sayfa $_currentPage • ${cuz.no}. Cüz (${cuzProg.$1}/${cuzProg.$2})', style: _s.getLatinStyle(size: 12.5, color: _subTextColor)),
+                        Text(titleText, maxLines: 1, overflow: TextOverflow.ellipsis, style: _s.getLatinStyle(size: 15.5, weight: FontWeight.w700, color: _textColor)),
+                        Text('Sayfa $_currentPage • ${cuz.no}. Cüz (${cuzProg.$1}/${cuzProg.$2})', style: _s.getLatinStyle(size: 12, color: _subTextColor)),
                       ]),
                     ),
                   ),
-                  const SizedBox(width: 8),
+                  const SizedBox(width: 6),
                   InkWell(
                     onTap: _openOkumaModuSheet, borderRadius: BorderRadius.circular(20),
                     child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                       decoration: BoxDecoration(color: _surfaceColor, borderRadius: BorderRadius.circular(20)),
                       child: Row(mainAxisSize: MainAxisSize.min, children: [
-                        Text(_modAdi(_okumaModu), style: _s.getLatinStyle(size: 13.5, weight: FontWeight.w600, color: _textColor)),
-                        const SizedBox(width: 4), Icon(Icons.arrow_drop_down_rounded, size: 20, color: _textColor),
+                        Text(_modAdi(_okumaModu), style: _s.getLatinStyle(size: 13, weight: FontWeight.w600, color: _textColor)),
+                        const SizedBox(width: 2), Icon(Icons.arrow_drop_down_rounded, size: 19, color: _textColor),
                       ]),
                     ),
                   ),
@@ -1492,7 +1533,7 @@ class _KuranScreenState extends State<KuranScreen> {
                 behavior: HitTestBehavior.translucent, onTap: _handleReaderTap,
                 child: _dikeyAkis
                     ? ListView.builder(
-                        controller: _verticalCtrl, padding: const EdgeInsets.fromLTRB(16, 4, 16, 48),
+                        controller: _verticalCtrl, padding: const EdgeInsets.fromLTRB(16, 4, 16, 60),
                         itemCount: _totalPages - _currentPage + 1,
                         itemBuilder: (_, offset) {
                           final p = _currentPage + offset, ayahs = _pageCache[p];
@@ -1507,27 +1548,26 @@ class _KuranScreenState extends State<KuranScreen> {
                           if (ayahs == null) { _fetchPage(p); return Center(child: CircularProgressIndicator(color: _accentRose)); }
                           if (_okumaModu == KuranOkumaModu.mushaf) {
                             return LayoutBuilder(builder: (ctx, box) {
-                              final maxW = math.max(120.0, box.maxWidth - 28);
-                              final maxH = math.max(160.0, box.maxHeight - 12);
+                              final maxW = math.max(120.0, box.maxWidth - 40);
+                              final maxH = math.max(160.0, box.maxHeight - 62);
                               final fitted = _fitMushafFontSize(ayahs, maxW, maxH);
                               return SizedBox(
                                 width: box.maxWidth,
                                 height: box.maxHeight,
                                 child: Padding(
-                                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+                                  padding: const EdgeInsets.fromLTRB(20, 6, 20, 56),
                                   child: FittedBox(
                                     fit: BoxFit.scaleDown,
-                                    alignment: Alignment.center,
+                                    alignment: Alignment.topCenter,
                                     child: SizedBox(width: maxW, child: _buildMushafPage(p, ayahs, fontSize: fitted)),
                                   ),
                                 ),
                               );
                             });
                           }
-                          return SingleChildScrollView(padding: const EdgeInsets.fromLTRB(16, 6, 16, 36), child: _buildPageContent(p, ayahs));
+                          return SingleChildScrollView(padding: const EdgeInsets.fromLTRB(16, 6, 16, 64), child: _buildPageContent(p, ayahs));
                         },
                       ),
-              ),
             ),
             if (!_isFullscreen)
               Container(
