@@ -827,7 +827,7 @@ class _HomeScreenState extends State<HomeScreen> {
           children: [
             Container(
               width: 3.5,
-              height: 58,
+              height: 70,
               margin: const EdgeInsets.only(top: 2, right: 10),
               decoration: BoxDecoration(
                 color: s.primaryColor,
@@ -848,11 +848,20 @@ class _HomeScreenState extends State<HomeScreen> {
                   ),
                   const SizedBox(height: 2),
                   Text(
-                    '“İşte bu Kur’an, insanlar için bir açıklama, takvâ sahipleri için bir doğru yol rehberi ve öğüttür.” (Âl-i İmrân Sûresi, 138. Âyet)',
+                    '“İşte bu Kur’an, insanlar için bir açıklama, takvâ sahipleri için bir doğru yol rehberi ve öğüttür.”',
                     style: s.getLatinStyle(
                       size: 12,
                       height: 1.35,
                       color: s.textSecondary,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    'Âl-i İmrân Sûresi, 138. Âyet',
+                    style: s.getLatinStyle(
+                      size: 11.5,
+                      weight: FontWeight.w700,
+                      color: s.primaryColor,
                     ),
                   ),
                 ],
@@ -1090,7 +1099,7 @@ class _HomeScreenState extends State<HomeScreen> {
       children: [
         // 1. KONUM KARTI
         Container(
-          height: 68,
+          height: 76,
           padding: const EdgeInsets.symmetric(horizontal: 14),
           decoration: BoxDecoration(
             color: s.cardColor,
@@ -1125,7 +1134,7 @@ class _HomeScreenState extends State<HomeScreen> {
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: s.getLatinStyle(
-                            size: 15, weight: FontWeight.w700),
+                            size: 15.5, weight: FontWeight.w700),
                       ),
                     ],
                   ),
@@ -1158,9 +1167,9 @@ class _HomeScreenState extends State<HomeScreen> {
         ),
         const SizedBox(height: 10),
 
-        // 2. SIRADAKİ VAKİT KARTI (Konum kartı ile aynı yükseklik)
+        // 2. SIRADAKİ VAKİT KARTI (Üstteki kart ile eşit 76px)
         Container(
-          height: 68,
+          height: 76,
           padding: const EdgeInsets.symmetric(horizontal: 14),
           decoration: BoxDecoration(
             gradient: LinearGradient(
@@ -1215,11 +1224,11 @@ class _HomeScreenState extends State<HomeScreen> {
                         ],
                       ],
                     ),
-                    const SizedBox(height: 3),
+                    const SizedBox(height: 4),
                     Text(
                       'Kalan Süre: $_remainingText',
                       style: s.getLatinStyle(
-                        size: 16.5,
+                        size: 17,
                         weight: FontWeight.w800,
                         color: Colors.white,
                       ),
@@ -1230,7 +1239,7 @@ class _HomeScreenState extends State<HomeScreen> {
               Text(
                 _times[_nextPrayer] ?? '',
                 style: s.getLatinStyle(
-                  size: 21,
+                  size: 22,
                   weight: FontWeight.w800,
                   color: s.secondaryColor,
                 ),
@@ -1240,10 +1249,10 @@ class _HomeScreenState extends State<HomeScreen> {
         ),
         const SizedBox(height: 10),
 
-        // 3. GÜNÜN NAMAZ VAKİTLERİ KARTI (Diğer 2 kart ile aynı yükseklik)
+        // 3. GÜNÜN NAMAZ VAKİTLERİ KARTI (Diğer 2 kart ile eşit 76px, taşmasız)
         Container(
-          height: 68,
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+          height: 76,
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
           decoration: BoxDecoration(
             color: s.cardColor,
             borderRadius: BorderRadius.circular(14),
@@ -1259,6 +1268,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   'Günün Namaz Vakitleri',
                   style: s.getLatinStyle(
                       size: 11,
+                      height: 1.1,
                       weight: FontWeight.w700,
                       color: s.textSecondary),
                 ),
@@ -1269,7 +1279,9 @@ class _HomeScreenState extends State<HomeScreen> {
                     final isNext = e.key == _nextPrayer;
                     return Expanded(
                       child: Container(
-                        margin: const EdgeInsets.symmetric(horizontal: 2),
+                        margin: const EdgeInsets.symmetric(horizontal: 1.5),
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 2, vertical: 2),
                         decoration: BoxDecoration(
                           color: isNext
                               ? s.secondaryColor.withValues(alpha: 0.25)
@@ -1281,30 +1293,37 @@ class _HomeScreenState extends State<HomeScreen> {
                                 : const Color(0xFFEAE6E1),
                           ),
                         ),
-                        child: Column(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            Text(
-                              e.key,
-                              maxLines: 1,
-                              style: s.getLatinStyle(
-                                size: 9.5,
-                                weight:
-                                    isNext ? FontWeight.w700 : FontWeight.w500,
-                                color: s.textSecondary,
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Column(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              Text(
+                                e.key,
+                                maxLines: 1,
+                                style: s.getLatinStyle(
+                                  size: 9.5,
+                                  height: 1.15,
+                                  weight: isNext
+                                      ? FontWeight.w700
+                                      : FontWeight.w500,
+                                  color: s.textSecondary,
+                                ),
                               ),
-                            ),
-                            Text(
-                              e.value,
-                              maxLines: 1,
-                              style: s.getLatinStyle(
-                                size: 12,
-                                weight: FontWeight.w700,
-                                color:
-                                    isNext ? s.primaryColor : s.textPrimary,
+                              Text(
+                                e.value,
+                                maxLines: 1,
+                                style: s.getLatinStyle(
+                                  size: 11.5,
+                                  height: 1.15,
+                                  weight: FontWeight.w700,
+                                  color: isNext
+                                      ? s.primaryColor
+                                      : s.textPrimary,
+                                ),
                               ),
-                            ),
-                          ],
+                            ],
+                          ),
                         ),
                       ),
                     );
