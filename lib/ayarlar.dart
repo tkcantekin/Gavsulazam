@@ -57,12 +57,14 @@ class AppSettings extends ChangeNotifier {
 
   static const List<String> islamicIconKeys = [
     'islamic_allah',
-    'islamic_dome',
-    'islamic_rub_el_hizb',
-    'islamic_lantern_moon',
+    'islamic_muhammed',
+    'islamic_dua_hands',
     'islamic_tesbih',
     'islamic_kaaba',
+    'islamic_dome',
+    'islamic_lantern_moon',
     'islamic_hilal_star',
+    'islamic_rub_el_hizb',
     'islamic_rahle',
     'mosque',
     'menu_book',
@@ -99,9 +101,9 @@ class AppSettings extends ChangeNotifier {
 
   static const Map<String, Map<String, String>> defaultMenus = {
     'kuran': {'title': 'Kur\'an-ı Kerim', 'icon': 'islamic_rahle'},
-    'dua': {'title': 'Duâ', 'icon': 'islamic_hilal_star'},
+    'dua': {'title': 'Duâ', 'icon': 'islamic_dua_hands'},
     'zikir': {'title': 'Zikir', 'icon': 'islamic_tesbih'},
-    'salavat': {'title': 'Salavat-ı Şerife', 'icon': 'islamic_rub_el_hizb'},
+    'salavat': {'title': 'Salavat-ı Şerife', 'icon': 'islamic_muhammed'},
     'kendin_ekle': {'title': 'Kendin Ekle', 'icon': 'islamic_lantern_moon'},
     'esma_husna': {'title': 'Esmaül Hüsna', 'icon': 'islamic_allah'},
     'esma_1001': {'title': '1001 Esma', 'icon': 'islamic_kaaba'},
@@ -116,7 +118,7 @@ class AppSettings extends ChangeNotifier {
   };
 
   String getMenuTitle(String key) => menuTitles[key] ?? defaultMenus[key]?['title'] ?? key;
-  String getMenuIconKey(String key) => menuIcons[key] ?? defaultMenus[key]?['icon'] ?? 'islamic_hilal_star';
+  String getMenuIconKey(String key) => menuIcons[key] ?? defaultMenus[key]?['icon'] ?? 'islamic_dua_hands';
 
   Widget buildIconByKey(String iconVal, {Color? color, double size = 24}) {
     final c = color ?? primaryColor;
@@ -294,7 +296,40 @@ class _IslamicVectorPainter extends CustomPainter {
       ..isAntiAlias = true;
 
     if (type == 'islamic_allah') {
-      _drawArabicGlyph(canvas, Offset(w * 0.5, h * 0.44), 'الله', w * 0.62, color);
+      _drawArabicGlyph(canvas, Offset(w * 0.5, h * 0.44), 'الله', w * 0.64, color);
+    } else if (type == 'islamic_muhammed') {
+      _drawArabicGlyph(canvas, Offset(w * 0.5, h * 0.45), 'محمد', w * 0.56, color);
+    } else if (type == 'islamic_dua_hands') {
+      // İki el açık dua simgesi
+      final leftHand = Path()
+        ..moveTo(w * 0.47, h * 0.86)
+        ..lineTo(w * 0.34, h * 0.86)
+        ..quadraticBezierTo(w * 0.14, h * 0.68, w * 0.10, h * 0.46)
+        ..quadraticBezierTo(w * 0.09, h * 0.35, w * 0.17, h * 0.35)
+        ..quadraticBezierTo(w * 0.22, h * 0.36, w * 0.24, h * 0.45)
+        ..lineTo(w * 0.24, h * 0.24)
+        ..quadraticBezierTo(w * 0.28, h * 0.16, w * 0.35, h * 0.20)
+        ..quadraticBezierTo(w * 0.41, h * 0.16, w * 0.46, h * 0.24)
+        ..lineTo(w * 0.47, h * 0.56)
+        ..close();
+      final rightHand = Path()
+        ..moveTo(w * 0.53, h * 0.86)
+        ..lineTo(w * 0.66, h * 0.86)
+        ..quadraticBezierTo(w * 0.86, h * 0.68, w * 0.90, h * 0.46)
+        ..quadraticBezierTo(w * 0.91, h * 0.35, w * 0.83, h * 0.35)
+        ..quadraticBezierTo(w * 0.78, h * 0.36, w * 0.76, h * 0.45)
+        ..lineTo(w * 0.76, h * 0.24)
+        ..quadraticBezierTo(w * 0.72, h * 0.16, w * 0.65, h * 0.20)
+        ..quadraticBezierTo(w * 0.59, h * 0.16, w * 0.54, h * 0.24)
+        ..lineTo(w * 0.53, h * 0.56)
+        ..close();
+      canvas.drawPath(leftHand, fill);
+      canvas.drawPath(rightHand, fill);
+      final gap = Paint()..color = Colors.white..style = PaintingStyle.stroke..strokeWidth = w * 0.032..strokeCap = StrokeCap.round;
+      canvas.drawLine(Offset(w * 0.31, h * 0.23), Offset(w * 0.32, h * 0.50), gap);
+      canvas.drawLine(Offset(w * 0.39, h * 0.22), Offset(w * 0.40, h * 0.50), gap);
+      canvas.drawLine(Offset(w * 0.69, h * 0.23), Offset(w * 0.68, h * 0.50), gap);
+      canvas.drawLine(Offset(w * 0.61, h * 0.22), Offset(w * 0.60, h * 0.50), gap);
     } else if (type == 'islamic_rub_el_hizb') {
       final r1 = Rect.fromCenter(center: Offset.zero, width: w * 0.64, height: h * 0.64);
       final r2 = Rect.fromCenter(center: Offset.zero, width: w * 0.48, height: h * 0.48);
@@ -318,25 +353,14 @@ class _IslamicVectorPainter extends CustomPainter {
       final outer = Path()..addOval(Rect.fromCircle(center: Offset(w * 0.44, h * 0.52), radius: w * 0.38));
       final inner = Path()..addOval(Rect.fromCircle(center: Offset(w * 0.58, h * 0.45), radius: w * 0.31));
       canvas.drawPath(Path.combine(PathOperation.difference, outer, inner), fill);
-      // Asılı fener
       canvas.drawLine(Offset(w * 0.57, h * 0.16), Offset(w * 0.57, h * 0.31), stroke..strokeWidth = w * 0.04);
       canvas.drawRRect(RRect.fromRectAndRadius(Rect.fromLTWH(w * 0.49, h * 0.31, w * 0.16, h * 0.26), Radius.circular(w * 0.05)), fill);
       canvas.drawCircle(Offset(w * 0.78, h * 0.24), w * 0.04, fill);
       canvas.drawCircle(Offset(w * 0.85, h * 0.44), w * 0.035, fill);
       canvas.drawCircle(Offset(w * 0.76, h * 0.62), w * 0.04, fill);
     } else if (type == 'islamic_kaaba') {
-      final leftFace = Path()
-        ..moveTo(w * 0.14, h * 0.27)
-        ..lineTo(w * 0.49, h * 0.14)
-        ..lineTo(w * 0.49, h * 0.84)
-        ..lineTo(w * 0.14, h * 0.84)
-        ..close();
-      final rightFace = Path()
-        ..moveTo(w * 0.51, h * 0.14)
-        ..lineTo(w * 0.86, h * 0.27)
-        ..lineTo(w * 0.86, h * 0.84)
-        ..lineTo(w * 0.51, h * 0.84)
-        ..close();
+      final leftFace = Path()..moveTo(w * 0.14, h * 0.27)..lineTo(w * 0.49, h * 0.14)..lineTo(w * 0.49, h * 0.84)..lineTo(w * 0.14, h * 0.84)..close();
+      final rightFace = Path()..moveTo(w * 0.51, h * 0.14)..lineTo(w * 0.86, h * 0.27)..lineTo(w * 0.86, h * 0.84)..lineTo(w * 0.51, h * 0.84)..close();
       canvas.drawPath(leftFace, fill);
       canvas.drawPath(rightFace, fill);
       final band = Paint()..color = Colors.white..style = PaintingStyle.stroke..strokeWidth = w * 0.045;
@@ -357,34 +381,18 @@ class _IslamicVectorPainter extends CustomPainter {
       canvas.drawLine(Offset(w * 0.74, h * 0.76), Offset(w * 0.64, h * 0.91), stroke..strokeWidth = w * 0.045);
       canvas.drawLine(Offset(w * 0.74, h * 0.76), Offset(w * 0.84, h * 0.91), stroke..strokeWidth = w * 0.045);
     } else if (type == 'islamic_dome') {
-      // Mescid-i Nebevi kubbe & minare
       canvas.drawRect(Rect.fromLTWH(w * 0.16, h * 0.28, w * 0.13, h * 0.60), fill);
       canvas.drawRect(Rect.fromLTWH(w * 0.13, h * 0.56, w * 0.19, h * 0.05), fill);
       canvas.drawRect(Rect.fromLTWH(w * 0.14, h * 0.38, w * 0.17, h * 0.04), fill);
       canvas.drawLine(Offset(w * 0.225, h * 0.10), Offset(w * 0.225, h * 0.28), stroke..strokeWidth = w * 0.04);
-      final dome = Path()
-        ..moveTo(w * 0.34, h * 0.74)
-        ..quadraticBezierTo(w * 0.34, h * 0.44, w * 0.60, h * 0.36)
-        ..quadraticBezierTo(w * 0.86, h * 0.44, w * 0.86, h * 0.74)
-        ..close();
+      final dome = Path()..moveTo(w * 0.34, h * 0.74)..quadraticBezierTo(w * 0.34, h * 0.44, w * 0.60, h * 0.36)..quadraticBezierTo(w * 0.86, h * 0.44, w * 0.86, h * 0.74)..close();
       canvas.drawPath(dome, fill);
       canvas.drawRect(Rect.fromLTWH(w * 0.32, h * 0.76, w * 0.56, h * 0.12), fill);
       canvas.drawLine(Offset(w * 0.60, h * 0.28), Offset(w * 0.60, h * 0.36), stroke..strokeWidth = w * 0.04);
       canvas.drawLine(Offset(w * 0.08, h * 0.88), Offset(w * 0.92, h * 0.88), stroke..strokeWidth = w * 0.055);
     } else {
-      // Rahle ve açık Kur'an
-      final leftPage = Path()
-        ..moveTo(w * 0.14, h * 0.34)
-        ..quadraticBezierTo(w * 0.32, h * 0.36, w * 0.49, h * 0.48)
-        ..lineTo(w * 0.49, h * 0.62)
-        ..lineTo(w * 0.14, h * 0.48)
-        ..close();
-      final rightPage = Path()
-        ..moveTo(w * 0.86, h * 0.34)
-        ..quadraticBezierTo(w * 0.68, h * 0.36, w * 0.51, h * 0.48)
-        ..lineTo(w * 0.51, h * 0.62)
-        ..lineTo(w * 0.86, h * 0.48)
-        ..close();
+      final leftPage = Path()..moveTo(w * 0.14, h * 0.34)..quadraticBezierTo(w * 0.32, h * 0.36, w * 0.49, h * 0.48)..lineTo(w * 0.49, h * 0.62)..lineTo(w * 0.14, h * 0.48)..close();
+      final rightPage = Path()..moveTo(w * 0.86, h * 0.34)..quadraticBezierTo(w * 0.68, h * 0.36, w * 0.51, h * 0.48)..lineTo(w * 0.51, h * 0.62)..lineTo(w * 0.86, h * 0.48)..close();
       canvas.drawPath(leftPage, fill);
       canvas.drawPath(rightPage, fill);
       canvas.drawLine(Offset(w * 0.10, h * 0.52), Offset(w * 0.50, h * 0.68), stroke..strokeWidth = w * 0.065);
@@ -396,10 +404,7 @@ class _IslamicVectorPainter extends CustomPainter {
 
   void _drawArabicGlyph(Canvas canvas, Offset center, String text, double fontSize, Color c) {
     final tp = TextPainter(
-      text: TextSpan(
-        text: text,
-        style: GoogleFonts.amiri(fontSize: fontSize, fontWeight: FontWeight.w700, color: c, height: 1.0),
-      ),
+      text: TextSpan(text: text, style: GoogleFonts.amiri(fontSize: fontSize, fontWeight: FontWeight.w700, color: c, height: 1.0)),
       textDirection: TextDirection.rtl,
     )..layout();
     tp.paint(canvas, Offset(center.dx - tp.width / 2, center.dy - tp.height / 2));
