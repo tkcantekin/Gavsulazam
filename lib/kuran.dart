@@ -1568,6 +1568,7 @@ class _KuranScreenState extends State<KuranScreen> {
                           return SingleChildScrollView(padding: const EdgeInsets.fromLTRB(16, 6, 16, 64), child: _buildPageContent(p, ayahs));
                         },
                       ),
+              ),
             ),
             if (!_isFullscreen)
               Container(
