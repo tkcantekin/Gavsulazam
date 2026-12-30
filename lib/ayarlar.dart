@@ -16,8 +16,8 @@ class AppSettings extends ChangeNotifier {
   double? gpsLng;
 
   String themePreset = 'logo_tema';
-  Color customPrimary = const Color(0xFF0E3D37);
-  Color customBg = const Color(0xFFF5F3EC);
+  Color customPrimary = const Color(0xFF0E5A3D);
+  Color customBg = const Color(0xFFF6F5F0);
   String? bgImagePath;
 
   String latinFont = 'Google Sans';
@@ -188,7 +188,7 @@ class AppSettings extends ChangeNotifier {
     if (themePreset == 'krem_bordo') return const Color(0xFFF8F6F4);
     if (themePreset == 'kagit_yesil') return const Color(0xFFF1F5EE);
     if (themePreset == 'ozel') return customBg;
-    return const Color(0xFFF5F3EC);
+    return const Color(0xFFF6F5F0);
   }
 
   Color get cardColor => const Color(0xFFFFFFFF);
@@ -197,13 +197,13 @@ class AppSettings extends ChangeNotifier {
     if (themePreset == 'krem_bordo') return const Color(0xFFB83232);
     if (themePreset == 'kagit_yesil') return const Color(0xFF2B5B45);
     if (themePreset == 'ozel') return customPrimary;
-    return const Color(0xFF0E3D37);
+    return const Color(0xFF0E5A3D);
   }
 
   Color get secondaryColor {
     if (themePreset == 'krem_bordo') return const Color(0xFFD6B872);
     if (themePreset == 'kagit_yesil') return const Color(0xFFC8A951);
-    return const Color(0xFFD1AE58);
+    return const Color(0xFFEBD077);
   }
 
   Color get textPrimary => const Color(0xFF1F1F1F);
@@ -309,8 +309,8 @@ class AppSettings extends ChangeNotifier {
     gpsLat = prefs.getDouble('gpsLat');
     gpsLng = prefs.getDouble('gpsLng');
     themePreset = prefs.getString('themePreset_v2') ?? 'logo_tema';
-    customPrimary = Color(prefs.getInt('customPrimary') ?? 0xFF0E3D37);
-    customBg = Color(prefs.getInt('customBg') ?? 0xFFF5F3EC);
+    customPrimary = Color(prefs.getInt('customPrimary') ?? 0xFF0E5A3D);
+    customBg = Color(prefs.getInt('customBg') ?? 0xFFF6F5F0);
     bgImagePath = prefs.getString('bgImagePath');
 
     final lf = prefs.getString('latinFont_v2') ?? 'Google Sans';
@@ -489,6 +489,7 @@ class AyarlarScreen extends StatelessWidget {
   });
 
   static const List<Color> _paletteColors = [
+    Color(0xFF0E5A3D),
     Color(0xFF0E3D37),
     Color(0xFF0B2239),
     Color(0xFFB83232),
@@ -500,6 +501,7 @@ class AyarlarScreen extends StatelessWidget {
   ];
 
   static const List<Color> _bgOptions = [
+    Color(0xFFF6F5F0),
     Color(0xFFF5F3EC),
     Color(0xFFF8F6F4),
     Color(0xFFF1F5EE),
@@ -1027,4 +1029,3 @@ class AyarlarScreen extends StatelessWidget {
     );
   }
 }
-// AYARLAR DOSYASI SONU
