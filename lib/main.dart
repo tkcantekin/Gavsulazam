@@ -17,6 +17,7 @@ import 'icerikler.dart';
 import 'okuyucu.dart';
 import 'kutuphane.dart';
 import 'kuran.dart';
+import 'kuran_veri.dart';
 import 'esma_veri.dart';
 import 'esma.dart';
 
@@ -330,6 +331,7 @@ class _HomeScreenState extends State<HomeScreen> {
   String _remainingText = '--:--:--';
   int _lastNotifiedMinute = -1;
   int _kuranLastPage = 1;
+  int? _kuranLastReadTs;
   Timer? _timer;
 
   @override
@@ -350,8 +352,54 @@ class _HomeScreenState extends State<HomeScreen> {
 
   Future<void> _loadKuranLastPage() async {
     final p = await SharedPreferences.getInstance();
-    final page = p.getInt('kuran_last_page') ?? 1;
-    if (mounted) setState(() => _kuranLastPage = page);
+    final page = (p.getInt('kuran_last_page') ?? 1).clamp(1, 604);
+    final ts = p.getInt('kuran_last_read_ts');
+    if (mounted) {
+      setState(() {
+        _kuranLastPage = page;
+        _kuranLastReadTs = ts;
+      });
+    }
+  }
+
+  SureBilgi _sureForPage(int page) {
+    SureBilgi res = kuranSureleri.first;
+    for (final s in kuranSureleri) {
+      if (s.baslangicSayfa <= page) res = s;
+    }
+    return res;
+  }
+
+  CuzBilgi _cuzForPage(int page) {
+    CuzBilgi res = kuranCuzleri.first;
+    for (final c in kuranCuzleri) {
+      if (c.baslangicSayfa <= page) res = c;
+    }
+    return res;
+  }
+
+  String _formatLastReadLabel() {
+    if (_kuranLastReadTs == null) return 'Okumaya başla';
+    final diff = DateTime.now()
+        .difference(DateTime.fromMillisecondsSinceEpoch(_kuranLastReadTs!));
+    if (diff.inMinutes < 3) return 'Az önce okundu';
+    if (diff.inHours < 1) return '${diff.inMinutes} dk önce';
+    if (diff.inDays < 1) return '${diff.inHours} saat önce';
+    if (diff.inDays == 1) return 'Dün okundu';
+    return '${diff.inDays} gün önce';
+  }
+
+  Future<void> _openKuranScreen({String? initialSheet}) async {
+    await Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => KuranScreen(
+          settings: widget.settings,
+          initialSheet: initialSheet,
+        ),
+      ),
+    );
+    _loadKuranLastPage();
   }
 
   Future<void> _fetchPrayerTimes() async {
@@ -752,6 +800,301 @@ class _HomeScreenState extends State<HomeScreen> {
     await _fetchPrayerTimes();
   }
 
+  Widget _buildKuranHeroSection(AppSettings s) {
+    final sure = _sureForPage(_kuranLastPage);
+    final cuz = _cuzForPage(_kuranLastPage);
+    const accentRose = Color(0xFF9E2A3B);
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Container(
+              width: 3.5,
+              height: 40,
+              margin: const EdgeInsets.only(top: 2, right: 10),
+              decoration: BoxDecoration(
+                color: accentRose,
+                borderRadius: BorderRadius.circular(4),
+              ),
+            ),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Kur’ân-ı Kerîm',
+                    style: s.getLatinStyle(
+                      size: 19,
+                      weight: FontWeight.w800,
+                      color: s.textPrimary,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    '“Kuşkusuz bu Kur’ân en doğru olana iletir.” (İsrâ, 9)',
+                    style: s.getLatinStyle(
+                      size: 12.5,
+                      color: s.textSecondary,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 12),
+        Container(
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(20),
+            gradient: const LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [
+                Color(0xFF0E5A3D),
+                Color(0xFF0A402B),
+                Color(0xFF083222),
+              ],
+            ),
+            boxShadow: const [
+              BoxShadow(
+                color: Color(0x24000000),
+                blurRadius: 14,
+                offset: Offset(0, 6),
+              ),
+            ],
+          ),
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(20),
+            child: Stack(
+              children: [
+                Positioned(
+                  right: -12,
+                  top: -8,
+                  child: IgnorePointer(
+                    child: Opacity(
+                      opacity: 0.08,
+                      child: Text(
+                        sure.arapca,
+                        style: s.getArabicStyle(
+                          size: 112,
+                          color: Colors.white,
+                          height: 1.2,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    InkWell(
+                      onTap: () => _openKuranScreen(),
+                      child: Padding(
+                        padding: const EdgeInsets.fromLTRB(18, 18, 18, 16),
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.end,
+                          children: [
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 10,
+                                      vertical: 4,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: Colors.white.withValues(alpha: 0.08),
+                                      borderRadius: BorderRadius.circular(20),
+                                      border: Border.all(
+                                        color: const Color(0xFF7BB396)
+                                            .withValues(alpha: 0.45),
+                                      ),
+                                    ),
+                                    child: Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        const Icon(
+                                          Icons.history_rounded,
+                                          size: 13,
+                                          color: Color(0xFFD5EDE0),
+                                        ),
+                                        const SizedBox(width: 5),
+                                        Text(
+                                          'KALDIĞINIZ SÛRE',
+                                          style: s.getLatinStyle(
+                                            size: 10.5,
+                                            weight: FontWeight.w700,
+                                            color: const Color(0xFFD5EDE0),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                  const SizedBox(height: 12),
+                                  Text(
+                                    '${sure.ad} Sûresi',
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: s.getLatinStyle(
+                                      size: 22,
+                                      weight: FontWeight.w800,
+                                      color: Colors.white,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 4),
+                                  Text(
+                                    'Sayfa $_kuranLastPage • ${cuz.no}. Cüz • ${_formatLastReadLabel()}',
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: s.getLatinStyle(
+                                      size: 12.5,
+                                      color: const Color(0xFFD0E3D8),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            const SizedBox(width: 10),
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 15,
+                                vertical: 10,
+                              ),
+                              decoration: BoxDecoration(
+                                color: const Color(0xFFF3DE9A),
+                                borderRadius: BorderRadius.circular(24),
+                                boxShadow: const [
+                                  BoxShadow(
+                                    color: Color(0x26000000),
+                                    blurRadius: 6,
+                                    offset: Offset(0, 2),
+                                  ),
+                                ],
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Text(
+                                    'Devam et',
+                                    style: s.getLatinStyle(
+                                      size: 13.5,
+                                      weight: FontWeight.w800,
+                                      color: const Color(0xFF1A281E),
+                                    ),
+                                  ),
+                                  const SizedBox(width: 5),
+                                  const Icon(
+                                    Icons.arrow_forward_rounded,
+                                    size: 16,
+                                    color: Color(0xFF1A281E),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                    Container(
+                      decoration: BoxDecoration(
+                        color: Colors.black.withValues(alpha: 0.16),
+                        border: Border(
+                          top: BorderSide(
+                            color: Colors.white.withValues(alpha: 0.12),
+                          ),
+                        ),
+                      ),
+                      child: IntrinsicHeight(
+                        child: Row(
+                          children: [
+                            _kuranQuickAction(
+                              s: s,
+                              icon: Icons.bookmark_border_rounded,
+                              label: 'Okumalarım',
+                              onTap: () =>
+                                  _openKuranScreen(initialSheet: 'bookmarks'),
+                            ),
+                            VerticalDivider(
+                              width: 1,
+                              thickness: 1,
+                              indent: 10,
+                              endIndent: 10,
+                              color: Colors.white.withValues(alpha: 0.12),
+                            ),
+                            _kuranQuickAction(
+                              s: s,
+                              icon: Icons.label_outline_rounded,
+                              label: 'Etiketlerim',
+                              onTap: () =>
+                                  _openKuranScreen(initialSheet: 'tags'),
+                            ),
+                            VerticalDivider(
+                              width: 1,
+                              thickness: 1,
+                              indent: 10,
+                              endIndent: 10,
+                              color: Colors.white.withValues(alpha: 0.12),
+                            ),
+                            _kuranQuickAction(
+                              s: s,
+                              icon: Icons.library_books_outlined,
+                              label: 'Fihrist',
+                              onTap: () =>
+                                  _openKuranScreen(initialSheet: 'fihrist'),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _kuranQuickAction({
+    required AppSettings s,
+    required IconData icon,
+    required String label,
+    required VoidCallback onTap,
+  }) {
+    return Expanded(
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 6),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(icon, size: 17, color: const Color(0xFFF3DE9A)),
+              const SizedBox(width: 6),
+              Flexible(
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: s.getLatinStyle(
+                    size: 12.5,
+                    weight: FontWeight.w600,
+                    color: Colors.white,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final s = widget.settings;
@@ -951,83 +1294,11 @@ class _HomeScreenState extends State<HomeScreen> {
             ],
           ),
         ),
-        const SizedBox(height: 14),
+        const SizedBox(height: 18),
 
-        // KUR'AN-I KERİM KARTI
-        InkWell(
-          onTap: () async {
-            await Navigator.push(
-              context,
-              MaterialPageRoute(builder: (_) => KuranScreen(settings: s)),
-            );
-            _loadKuranLastPage();
-          },
-          borderRadius: BorderRadius.circular(16),
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
-            decoration: BoxDecoration(
-              color: s.cardColor,
-              borderRadius: BorderRadius.circular(16),
-              border: Border.all(
-                color: s.secondaryColor.withValues(alpha: 0.7),
-                width: 1.2,
-              ),
-              boxShadow: const [
-                BoxShadow(
-                  color: Color(0x0A000000),
-                  blurRadius: 8,
-                  offset: Offset(0, 2),
-                ),
-              ],
-            ),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        s.getMenuTitle('kuran'),
-                        style: s.getLatinStyle(
-                          size: 19,
-                          weight: FontWeight.w800,
-                          color: s.primaryColor,
-                        ),
-                      ),
-                      const SizedBox(height: 3),
-                      Text(
-                        'Oku • Dinle',
-                        style: s.getLatinStyle(
-                          size: 13.5,
-                          weight: FontWeight.w600,
-                          color: s.textPrimary,
-                        ),
-                      ),
-                      const SizedBox(height: 3),
-                      Text(
-                        'Kaldığın Sayfa: $_kuranLastPage / 604',
-                        style: s.getLatinStyle(
-                          size: 12,
-                          color: s.textSecondary,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                Container(
-                  padding: const EdgeInsets.all(10),
-                  decoration: BoxDecoration(
-                    color: s.primaryColor.withValues(alpha: 0.1),
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: s.buildMenuIcon('kuran',
-                      color: s.primaryColor, size: 22),
-                ),
-              ],
-            ),
-          ),
-        ),
-        const SizedBox(height: 16),
+        // KUR'AN-I KERİM BÖLÜMÜ
+        _buildKuranHeroSection(s),
+        const SizedBox(height: 18),
 
         Text('Bölümler',
             style: s.getLatinStyle(size: 15, weight: FontWeight.w700)),
@@ -1160,7 +1431,6 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 }
 
-// ==================== DUÂ / ZİKİR / SALAVAT EKRANI ====================
 // ==================== DUÂ / ZİKİR / SALAVAT EKRANI ====================
 class DuaZikirSalavatScreen extends StatefulWidget {
   final AppSettings settings;
@@ -1463,6 +1733,7 @@ class _DuaItemTrackerState extends State<_DuaItemTracker> {
   @override
   Widget build(BuildContext context) => widget.child;
 }
+
 // ==================== KENDİN EKLE BÖLÜMÜ ====================
 class KendinEkleScreen extends StatefulWidget {
   final AppSettings settings;
@@ -1745,4 +2016,3 @@ class _KendinEkleScreenState extends State<KendinEkleScreen> {
     );
   }
 }
-// MAIN DOSYASI SONU
