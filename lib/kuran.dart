@@ -30,7 +30,8 @@ class _KuranAyet {
 
 class KuranScreen extends StatefulWidget {
   final AppSettings settings;
-  const KuranScreen({super.key, required this.settings});
+  final String? initialSheet;
+  const KuranScreen({super.key, required this.settings, this.initialSheet});
 
   @override
   State<KuranScreen> createState() => _KuranScreenState();
@@ -71,7 +72,14 @@ class _KuranScreenState extends State<KuranScreen> {
     super.initState();
     _pageCtrl = PageController(initialPage: 0);
     _completeSub = _player.onPlayerComplete.listen((_) => _playNextAyah());
-    _loadPrefs();
+    _loadPrefs().then((_) {
+      if (!mounted) return;
+      if (widget.initialSheet == 'fihrist') {
+        WidgetsBinding.instance.addPostFrameCallback((_) => _openFihristSheet());
+      } else if (widget.initialSheet == 'hafiz') {
+        WidgetsBinding.instance.addPostFrameCallback((_) => _openHafizSheet());
+      }
+    });
   }
 
   @override
@@ -111,7 +119,7 @@ class _KuranScreenState extends State<KuranScreen> {
         setState(() {});
       }
     }
-    _fetchPage(savedPage);
+    await _fetchPage(savedPage);
   }
 
   Future<void> _saveSettings() async {
@@ -553,6 +561,70 @@ class _KuranScreenState extends State<KuranScreen> {
     );
   }
 
+  Widget _fihristSureRow(SureBilgi s, bool isCurrent, VoidCallback onTap) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(12),
+      child: Container(
+        margin: const EdgeInsets.only(bottom: 4),
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+        decoration: BoxDecoration(
+          color: isCurrent
+              ? _accentColor.withValues(alpha: 0.08)
+              : Colors.transparent,
+          borderRadius: BorderRadius.circular(12),
+        ),
+        child: Row(
+          children: [
+            SizedBox(
+              width: 30,
+              child: Text(
+                '${s.no}',
+                style: _s.getLatinStyle(
+                  size: 13,
+                  weight: FontWeight.w700,
+                  color: isCurrent ? _accentColor : _mutedColor,
+                ),
+              ),
+            ),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    s.ad,
+                    style: _s.getLatinStyle(
+                      size: 15,
+                      weight: FontWeight.w700,
+                      color: isCurrent ? _accentColor : _textColor,
+                    ),
+                  ),
+                  Text(
+                    '${s.tur} •${s.ayetSayisi} âyet',
+                    style: _s.getLatinStyle(size: 12, color: _mutedColor),
+                  ),
+                ],
+              ),
+            ),
+            Text(
+              s.arapca,
+              style: _s.getArabicStyle(
+                size: 19,
+                height: 1.3,
+                color: isCurrent ? _accentColor : _textColor,
+              ),
+            ),
+            const SizedBox(width: 10),
+            Text(
+              's. ${s.baslangicSayfa}',
+              style: _s.getLatinStyle(size: 12.5, color: _mutedColor),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   void _openFihristSheet() {
     String query = '';
     showModalBottomSheet(
@@ -760,4 +832,115 @@ class _KuranScreenState extends State<KuranScreen> {
                                       () {
                                         Navigator.pop(ctx);
                                         _goToPage(s.baslangicSayfa);
-                                      
+                                      },
+                                    ),
+                                  ),
+                              ],
+                            );
+                          },
+                        ),
+                ),
+              ],
+            ),
+          );
+        },
+      ),
+    );
+  }
+
+  Future<void> _downloadCurrentJuzOffline() async {
+    if (_downloadingJuz) return;
+    final cuz = _cuzForPage(_currentPage);
+    final nextIdx = kuranCuzleri.indexWhere((c) => c.no == cuz.no) + 1;
+    final endPage = nextIdx < kuranCuzleri.length
+        ? kuranCuzleri[nextIdx].baslangicSayfa - 1
+        : 604;
+
+    setState(() => _downloadingJuz = true);
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+              '${cuz.no}. Cüz (${cuz.baslangicSayfa}-$endPage) indiriliyor...'),
+        ),
+      );
+    }
+    for (int p = cuz.baslangicSayfa; p <= endPage; p++) {
+      await _fetchPage(p);
+    }
+    if (mounted) {
+      setState(() => _downloadingJuz = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+            content:
+                Text('${cuz.no}. Cüz indirildi. İnternetsiz okuyabilirsiniz.')),
+      );
+    }
+  }
+
+  void _openOkumaDuasiDialog() {
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: _bgColor,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        title: Text(
+          'Kur\'an-ı Kerim Okuma Duâsı',
+          style: _s.getLatinStyle(size: 17.5, weight: FontWeight.w700),
+        ),
+        content: SingleChildScrollView(
+          child: Text(
+            'Okumaya Başlarken:\n'
+            '"Eûzü billâhi mineş-şeytânir-racîm. Bismillâhir-rahmânir-rahîm. '
+            'Allâhümme bil-hakkı enzeltehû ve bil-hakkı nezel."\n\n'
+            'Bitirince:\n'
+            '"Sadakallâhül-azîm. Allâhümme’rhamnî bil-Kur’ân vec’alhü lî imâmen ve nûran ve hüden ve rahmeh."',
+            style: _s.getLatinStyle(size: 14, height: 1.6),
+          ),
+        ),
+        actions: [
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(
+              backgroundColor: _accentColor,
+              foregroundColor: Colors.white,
+            ),
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Âmin'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _openOkumaAyarlariSheet() {
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: _bgColor,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setModalState) {
+          void upd(VoidCallback fn) {
+            setState(fn);
+            setModalState(() {});
+            _saveSettings();
+          }
+
+          return Padding(
+            padding: const EdgeInsets.fromLTRB(20, 12, 20, 22),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Center(
+                  child: Container(
+                    width: 38,
+                    height: 4,
+                    decoration: BoxDecoration(
+                      color: _borderColor,
+                      borderRadius: BorderRadius.circular(4),
+                    ),
+                  ),
+                
