@@ -331,7 +331,8 @@ class _KuranScreenState extends State<KuranScreen> {
         SnackBar(
           content: Text(
             already
-                ? 'Sayfa $page hatimden çıkarıldı (${_hatimPages.length}/604).' : 'Sayfa$page hatime işlendi (${_hatimPages.length}/604).',
+                ? 'Sayfa $page hatimden çıkarıldı (${_hatimPages.length}/604).'
+                : 'Sayfa $page hatime işlendi (${_hatimPages.length}/604).',
           ),
           duration: const Duration(seconds: 2),
         ),
@@ -600,7 +601,7 @@ class _KuranScreenState extends State<KuranScreen> {
                     ),
                   ),
                   Text(
-                    '${s.tur} •${s.ayetSayisi} âyet',
+                    '${s.tur} • ${s.ayetSayisi} âyet',
                     style: _s.getLatinStyle(size: 12, color: _mutedColor),
                   ),
                 ],
@@ -943,4 +944,765 @@ class _KuranScreenState extends State<KuranScreen> {
                       borderRadius: BorderRadius.circular(4),
                     ),
                   ),
-                
+                ),
+                const SizedBox(height: 12),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Text(
+                      'Okuma ayarları',
+                      style: _s.getLatinStyle(
+                        size: 20,
+                        weight: FontWeight.w700,
+                        color: _textColor,
+                      ),
+                    ),
+                    IconButton(
+                      icon: Icon(Icons.close, color: _textColor),
+                      onPressed: () => Navigator.pop(ctx),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 10),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceAround,
+                  children: [
+                    _zeminSecenek('kagit', 'Kâğıt', const Color(0xFFF6F1E7),
+                        () => upd(() => _zemin = 'kagit')),
+                    _zeminSecenek('beyaz', 'Beyaz', const Color(0xFFFCFCFA),
+                        () => upd(() => _zemin = 'beyaz')),
+                    _zeminSecenek('turkuaz', 'Turkuaz', const Color(0xFFEDF5F4),
+                        () => upd(() => _zemin = 'turkuaz')),
+                    _zeminSecenek('bordo', 'Bordo', const Color(0xFFFAF3F4),
+                        () => upd(() => _zemin = 'bordo')),
+                  ],
+                ),
+                const SizedBox(height: 16),
+                Row(
+                  children: [
+                    Expanded(
+                      child: _modKart(
+                        icon: Icons.menu_book_outlined,
+                        title: 'Mushaf',
+                        sub: 'Sayfa akışı',
+                        active: !_isDinamik,
+                        onTap: () => upd(() => _isDinamik = false),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: _modKart(
+                        icon: Icons.article_outlined,
+                        title: 'Dinamik',
+                        sub: 'Meal + âyet',
+                        active: _isDinamik,
+                        onTap: () => upd(() => _isDinamik = true),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 14),
+                Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                  decoration: BoxDecoration(
+                    color: _cardColor.withValues(alpha: 0.65),
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                  child: Row(
+                    children: [
+                      Text('Yazı Boyutu',
+                          style: _s.getLatinStyle(
+                              size: 13.5, weight: FontWeight.w700)),
+                      Expanded(
+                        child: Slider(
+                          min: 20,
+                          max: 34,
+                          activeColor: _accentColor,
+                          inactiveColor: _borderColor,
+                          value: _arabicSize,
+                          onChanged: (v) => upd(() => _arabicSize = v),
+                        ),
+                      ),
+                      Text('${_arabicSize.round()}',
+                          style: _s.getLatinStyle(
+                              size: 13.5, weight: FontWeight.w700)),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 8),
+                SwitchListTile(
+                  dense: true,
+                  contentPadding: EdgeInsets.zero,
+                  title: Text('Otomatik hatime işle',
+                      style: _s.getLatinStyle(
+                          size: 14.5, weight: FontWeight.w600)),
+                  activeThumbColor: Colors.white,
+                  activeTrackColor: _accentColor,
+                  value: _otoHatim,
+                  onChanged: (v) => upd(() => _otoHatim = v),
+                ),
+                SwitchListTile(
+                  dense: true,
+                  contentPadding: EdgeInsets.zero,
+                  title: Text('Secde âyeti ikazı',
+                      style: _s.getLatinStyle(
+                          size: 14.5, weight: FontWeight.w600)),
+                  activeThumbColor: Colors.white,
+                  activeTrackColor: _accentColor,
+                  value: _secdeIkaz,
+                  onChanged: (v) => upd(() => _secdeIkaz = v),
+                ),
+                SwitchListTile(
+                  dense: true,
+                  contentPadding: EdgeInsets.zero,
+                  title: Text('Ekran açık kalsın',
+                      style: _s.getLatinStyle(
+                          size: 14.5, weight: FontWeight.w600)),
+                  activeThumbColor: Colors.white,
+                  activeTrackColor: _accentColor,
+                  value: _ekranAcik,
+                  onChanged: (v) => upd(() => _ekranAcik = v),
+                ),
+                const SizedBox(height: 8),
+                Row(
+                  children: [
+                    Expanded(
+                      child: OutlinedButton.icon(
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: _textColor,
+                          side: BorderSide(color: _borderColor),
+                          padding: const EdgeInsets.symmetric(vertical: 11),
+                        ),
+                        onPressed: () {
+                          Navigator.pop(ctx);
+                          _downloadCurrentJuzOffline();
+                        },
+                        icon: const Icon(Icons.cloud_download_outlined, size: 19),
+                        label: Text(
+                            _downloadingJuz ? 'İndiriliyor...' : 'Cüzü İndir'),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: OutlinedButton.icon(
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: _textColor,
+                          side: BorderSide(color: _borderColor),
+                          padding: const EdgeInsets.symmetric(vertical: 11),
+                        ),
+                        onPressed: () {
+                          Navigator.pop(ctx);
+                          _openOkumaDuasiDialog();
+                        },
+                        icon: const Icon(Icons.menu_book_outlined, size: 19),
+                        label: const Text('Okuma Duası'),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          );
+        },
+      ),
+    );
+  }
+
+  Widget _zeminSecenek(
+      String key, String label, Color color, VoidCallback onTap) {
+    final active = _zemin == key;
+    return GestureDetector(
+      onTap: onTap,
+      child: Column(
+        children: [
+          Container(
+            width: 46,
+            height: 46,
+            decoration: BoxDecoration(
+              color: color,
+              shape: BoxShape.circle,
+              border: Border.all(
+                color: active ? _accentColor : _borderColor,
+                width: active ? 2.2 : 1,
+              ),
+            ),
+            child: active ? Icon(Icons.check, size: 20, color: _accentColor) : null,
+          ),
+          const SizedBox(height: 5),
+          Text(
+            label,
+            style: _s.getLatinStyle(
+              size: 12.5,
+              weight: active ? FontWeight.w700 : FontWeight.w500,
+              color: active ? _accentColor : _textColor,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _modKart({
+    required IconData icon,
+    required String title,
+    required String sub,
+    required bool active,
+    required VoidCallback onTap,
+  }) {
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
+        decoration: BoxDecoration(
+          color: active ? _accentColor.withValues(alpha: 0.08) : _cardColor,
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(
+            color: active ? _accentColor : _borderColor,
+            width: active ? 1.5 : 1,
+          ),
+        ),
+        child: Row(
+          children: [
+            Icon(icon, size: 20, color: active ? _accentColor : _mutedColor),
+            const SizedBox(width: 8),
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  style: _s.getLatinStyle(
+                    size: 14.5,
+                    weight: FontWeight.w700,
+                    color: active ? _accentColor : _textColor,
+                  ),
+                ),
+                Text(
+                  sub,
+                  style: _s.getLatinStyle(size: 11.5, color: _mutedColor),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  void _showAyahMealDialog(_KuranAyet a) {
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: _bgColor,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (ctx) => Padding(
+        padding: const EdgeInsets.fromLTRB(20, 18, 20, 22),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              '${a.surahName} Sûresi • ${a.noInSurah}. Âyet',
+              style: _s.getLatinStyle(
+                size: 14.5,
+                weight: FontWeight.w700,
+                color: _accentColor,
+              ),
+            ),
+            const SizedBox(height: 12),
+            Text(
+              a.arabic,
+              textAlign: TextAlign.right,
+              textDirection: TextDirection.rtl,
+              style: _s.getArabicStyle(size: 24, color: _textColor),
+            ),
+            if (a.turkish.isNotEmpty) ...[
+              const SizedBox(height: 12),
+              Text(
+                a.turkish,
+                style:
+                    _s.getLatinStyle(size: 14.5, height: 1.55, color: _textColor),
+              ),
+            ],
+            const SizedBox(height: 16),
+            ElevatedButton.icon(
+              style: ElevatedButton.styleFrom(
+                backgroundColor: _accentColor,
+                foregroundColor: Colors.white,
+                padding: const EdgeInsets.symmetric(vertical: 12),
+                shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12)),
+              ),
+              onPressed: () {
+                Navigator.pop(ctx);
+                _startAudioFromAyah(a, _currentPage);
+              },
+              icon: const Icon(Icons.play_arrow),
+              label: const Text('Bu Âyetten Dinle'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildMushafPage(int page, List<_KuranAyet> ayahs) {
+    final hasSajda = ayahs.any((a) => a.hasSajda);
+    final spans = <InlineSpan>[];
+
+    for (final a in ayahs) {
+      final isHighlighted = _playingAyahGlobalNo == a.globalNo;
+      if (a.noInSurah == 1 && a.surahNo != 1) {
+        spans.add(
+          WidgetSpan(
+            alignment: PlaceholderAlignment.middle,
+            child: Container(
+              width: double.infinity,
+              margin: const EdgeInsets.symmetric(vertical: 12),
+              padding: const EdgeInsets.symmetric(vertical: 9, horizontal: 12),
+              decoration: BoxDecoration(
+                color: _cardColor.withValues(alpha: 0.7),
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(color: _borderColor),
+              ),
+              child: Column(
+                children: [
+                  Text(
+                    '${a.surahName} Sûresi',
+                    style: _s.getLatinStyle(
+                      size: 14.5,
+                      weight: FontWeight.w700,
+                      color: _accentColor,
+                    ),
+                  ),
+                  if (a.surahNo != 9) ...[
+                    const SizedBox(height: 2),
+                    Text(
+                      'بِسْمِ اللّٰهِ الرَّحْمٰنِ الرَّحِيمِ',
+                      textDirection: TextDirection.rtl,
+                      style: _s.getArabicStyle(
+                        size: (_arabicSize - 4).clamp(18, 28),
+                        height: 1.5,
+                        color: _textColor,
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ),
+        );
+      }
+
+      spans.add(
+        TextSpan(
+          text: '${a.arabic} ',
+          recognizer: TapGestureRecognizer()
+            ..onTap = () => _showAyahMealDialog(a),
+          style: _s.getArabicStyle(
+            size: _arabicSize,
+            height: 2.12,
+            color: _textColor,
+            backgroundColor: isHighlighted
+                ? _accentColor.withValues(alpha: 0.14)
+                : null,
+          ),
+        ),
+      );
+      spans.add(
+        WidgetSpan(
+          alignment: PlaceholderAlignment.middle,
+          child: GestureDetector(
+            onTap: () => _showAyahMealDialog(a),
+            child: Container(
+              margin: const EdgeInsets.symmetric(horizontal: 3),
+              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+              decoration: BoxDecoration(
+                color: isHighlighted ? _accentColor : Colors.transparent,
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(
+                  color: isHighlighted
+                      ? _accentColor
+                      : _accentColor.withValues(alpha: 0.45),
+                ),
+              ),
+              child: Text(
+                _toArabicDigits(a.noInSurah),
+                style: _s.getLatinStyle(
+                  size: 11,
+                  weight: FontWeight.w700,
+                  color: isHighlighted ? Colors.white : _accentColor,
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      spans.add(const TextSpan(text: ' '));
+    }
+
+    return SingleChildScrollView(
+      padding: const EdgeInsets.fromLTRB(20, 10, 20, 26),
+      child: Column(
+        children: [
+          if (_secdeIkaz && hasSajda)
+            Container(
+              margin: const EdgeInsets.only(bottom: 12),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+              decoration: BoxDecoration(
+                color: _accentColor.withValues(alpha: 0.1),
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(color: _accentColor.withValues(alpha: 0.25)),
+              ),
+              child: Text(
+                'Secde âyeti',
+                style: _s.getLatinStyle(
+                  size: 12,
+                  weight: FontWeight.w700,
+                  color: _accentColor,
+                ),
+              ),
+            ),
+          Directionality(
+            textDirection: TextDirection.rtl,
+            child: Text.rich(
+              TextSpan(children: spans),
+              textAlign: TextAlign.justify,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildDinamikPage(int page, List<_KuranAyet> ayahs) {
+    return ListView.builder(
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+      itemCount: ayahs.length,
+      itemBuilder: (_, i) {
+        final a = ayahs[i];
+        final isHighlighted = _playingAyahGlobalNo == a.globalNo;
+        return Container(
+          margin: const EdgeInsets.only(bottom: 12),
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            color: isHighlighted
+                ? _accentColor.withValues(alpha: 0.09)
+                : _cardColor.withValues(alpha: 0.45),
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(
+              color: isHighlighted ? _accentColor : _borderColor,
+            ),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Text(
+                    '${a.surahName} • ${a.noInSurah}',
+                    style: _s.getLatinStyle(
+                      size: 12.5,
+                      weight: FontWeight.w700,
+                      color: _accentColor,
+                    ),
+                  ),
+                  IconButton(
+                    constraints: const BoxConstraints(),
+                    padding: EdgeInsets.zero,
+                    icon: Icon(
+                      isHighlighted
+                          ? Icons.volume_up_rounded
+                          : Icons.play_circle_outline,
+                      color: _accentColor,
+                      size: 22,
+                    ),
+                    onPressed: () => _startAudioFromAyah(a, page),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 8),
+              Text(
+                a.arabic,
+                textAlign: TextAlign.right,
+                textDirection: TextDirection.rtl,
+                style: _s.getArabicStyle(
+                  size: _arabicSize,
+                  height: 1.95,
+                  color: _textColor,
+                ),
+              ),
+              if (a.turkish.isNotEmpty) ...[
+                const SizedBox(height: 8),
+                Text(
+                  a.turkish,
+                  style: _s.getLatinStyle(
+                    size: 14.5,
+                    height: 1.55,
+                    color: _mutedColor,
+                  ),
+                ),
+              ],
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final cuz = _cuzForPage(_currentPage);
+    final sure = _sureForPage(_currentPage);
+    final isBookmarked = _bookmarks.contains(_currentPage);
+    final isHatim = _hatimPages.contains(_currentPage);
+
+    return Scaffold(
+      backgroundColor: _bgColor,
+      body: SafeArea(
+        child: Column(
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(6, 6, 8, 6),
+              child: Row(
+                children: [
+                  IconButton(
+                    icon: Icon(Icons.arrow_back, color: _textColor),
+                    onPressed: () {
+                      _stopAudio();
+                      Navigator.pop(context);
+                    },
+                  ),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          '${sure.ad} Sûresi',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: _s.getLatinStyle(
+                            size: 17,
+                            weight: FontWeight.w700,
+                            color: _textColor,
+                          ),
+                        ),
+                        Text(
+                          'Cüz ${cuz.no} • Sayfa $_currentPage',
+                          style: _s.getLatinStyle(
+                              size: 12, color: _mutedColor),
+                        ),
+                      ],
+                    ),
+                  ),
+                  Container(
+                    padding: const EdgeInsets.all(2),
+                    decoration: BoxDecoration(
+                      color: _cardColor,
+                      borderRadius: BorderRadius.circular(11),
+                    ),
+                    child: Row(
+                      children: [
+                        GestureDetector(
+                          onTap: () {
+                            setState(() => _isDinamik = false);
+                            _saveSettings();
+                          },
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 9, vertical: 5),
+                            decoration: BoxDecoration(
+                              color:
+                                  !_isDinamik ? _bgColor : Colors.transparent,
+                              borderRadius: BorderRadius.circular(9),
+                            ),
+                            child: Icon(Icons.menu_book_outlined,
+                                size: 18,
+                                color: !_isDinamik ? _accentColor : _mutedColor),
+                          ),
+                        ),
+                        GestureDetector(
+                          onTap: () {
+                            setState(() => _isDinamik = true);
+                            _saveSettings();
+                          },
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 9, vertical: 5),
+                            decoration: BoxDecoration(
+                              color:
+                                  _isDinamik ? _bgColor : Colors.transparent,
+                              borderRadius: BorderRadius.circular(9),
+                            ),
+                            child: Icon(Icons.article_outlined,
+                                size: 18,
+                                color: _isDinamik ? _accentColor : _mutedColor),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  IconButton(
+                    tooltip: 'Okuma Duâsı',
+                    icon: Icon(Icons.school_outlined, color: _textColor),
+                    onPressed: _openOkumaDuasiDialog,
+                  ),
+                  IconButton(
+                    tooltip: 'Okuma Ayarları',
+                    icon: Icon(Icons.tune_rounded, color: _textColor),
+                    onPressed: _openOkumaAyarlariSheet,
+                  ),
+                ],
+              ),
+            ),
+            Divider(height: 1, color: _borderColor),
+            Expanded(
+              child: PageView.builder(
+                controller: _pageCtrl,
+                itemCount: _totalPages,
+                onPageChanged: _onPageChanged,
+                itemBuilder: (_, idx) {
+                  final p = idx + 1;
+                  final ayahs = _pageCache[p];
+                  if (ayahs == null) {
+                    _fetchPage(p);
+                    return Center(
+                      child: CircularProgressIndicator(color: _accentColor),
+                    );
+                  }
+                  return _isDinamik
+                      ? _buildDinamikPage(p, ayahs)
+                      : _buildMushafPage(p, ayahs);
+                },
+              ),
+            ),
+            if (_isPlaying)
+              Container(
+                margin: const EdgeInsets.fromLTRB(14, 0, 14, 6),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                decoration: BoxDecoration(
+                  color: _cardColor,
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(color: _borderColor),
+                ),
+                child: Row(
+                  children: [
+                    if (_isAudioLoading)
+                      SizedBox(
+                        width: 18,
+                        height: 18,
+                        child: CircularProgressIndicator(
+                            strokeWidth: 2, color: _accentColor),
+                      )
+                    else
+                      Icon(Icons.graphic_eq, color: _accentColor),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        kuranHafizlari
+                            .firstWhere((h) => h.id == _hafizId,
+                                orElse: () => kuranHafizlari.first)
+                            .ad,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: _s.getLatinStyle(
+                            size: 13, weight: FontWeight.w700),
+                      ),
+                    ),
+                    IconButton(
+                      icon: const Icon(Icons.skip_previous),
+                      onPressed: _playPrevAyah,
+                    ),
+                    IconButton(
+                      icon: const Icon(Icons.skip_next),
+                      onPressed: _playNextAyah,
+                    ),
+                    IconButton(
+                      icon: const Icon(Icons.stop_circle_outlined,
+                          color: Colors.red),
+                      onPressed: _stopAudio,
+                    ),
+                  ],
+                ),
+              ),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: SliderTheme(
+                data: SliderTheme.of(context).copyWith(
+                  trackHeight: 2,
+                  thumbShape:
+                      const RoundSliderThumbShape(enabledThumbRadius: 6.5),
+                ),
+                child: Slider(
+                  min: 1,
+                  max: _totalPages.toDouble(),
+                  activeColor: _accentColor,
+                  inactiveColor: _borderColor,
+                  value: _currentPage.toDouble(),
+                  onChanged: (v) => _goToPage(v.round()),
+                ),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(8, 0, 8, 10),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceAround,
+                children: [
+                  _altButon(Icons.list, 'Fihrist', false, _openFihristSheet),
+                  _altButon(
+                    _isPlaying ? Icons.graphic_eq : Icons.headphones_outlined,
+                    'Dinle',
+                    _isPlaying,
+                    _openHafizSheet,
+                  ),
+                  _altButon(
+                    isBookmarked ? Icons.bookmark : Icons.bookmark_border,
+                    'Yer İmi',
+                    isBookmarked,
+                    _toggleBookmark,
+                  ),
+                  _altButon(
+                    isHatim ? Icons.done_all : Icons.done,
+                    'Hatime İşle',
+                    isHatim,
+                    () => _markHatim(_currentPage),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _altButon(
+      IconData icon, String label, bool active, VoidCallback onTap) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(12),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(icon, size: 22, color: active ? _accentColor : _textColor),
+            const SizedBox(height: 3),
+            Text(
+              label,
+              style: _s.getLatinStyle(
+                size: 12,
+                weight: active ? FontWeight.w700 : FontWeight.w500,
+                color: active ? _accentColor : _mutedColor,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+// KURAN DOSYASI SONU
