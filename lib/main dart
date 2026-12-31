@@ -1559,8 +1559,7 @@ class KendinEkleScreen extends StatefulWidget {
 }
 
 class _KendinEkleScreenState extends State<KendinEkleScreen> {
-  List> _notes = [];
-
+  List> _notes = [ ];
   @override
   void initState() {
     super.initState();
