@@ -537,4 +537,5 @@ class _HomeScreenState extends State<HomeScreen> {
 
       if (provincesRaw != null) {
         final map = Map<String, dynamic>.from(jsonDecode(provincesRaw));
-        final id = map[city
+        final id = map[city.toLowerCase()];
+
