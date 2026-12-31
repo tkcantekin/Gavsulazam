@@ -1559,28 +1559,26 @@ class KendinEkleScreen extends StatefulWidget {
 }
 
 class _KendinEkleScreenState extends State<KendinEkleScreen> {
-  List> _notes = [];
-...
-      setState(() {
-        _notes = List>.from(jsonDecode(raw));
-      });
+  List<Map<String, dynamic>> _notes = [];
+
+  @override
+  void initState() {
+    super.initState();
+    _loadNotes();
   }
 
   Future<void> _loadNotes() async {
     final prefs = await SharedPreferences.getInstance();
     final raw = prefs.getString('kendin_ekle_notes');
-    if (raw != null) {
+    if (raw != null && mounted) {
+      final decoded = jsonDecode(raw) as List;
       setState(() {
-        _notes = List>.from(jsonDecode(raw));
+        _notes = decoded
+            .map((e) => Map<String, dynamic>.from(e as Map))
+            .toList();
       });
     }
   }
-
-  Future<void> _saveNotes() async {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setString('kendin_ekle_notes', jsonEncode(_notes));
-  }
-
   Future<String> _copyToLocal(String sourcePath, String ext) async {
     final dir = await getApplicationDocumentsDirectory();
     final dest =
