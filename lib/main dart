@@ -1559,11 +1559,11 @@ class KendinEkleScreen extends StatefulWidget {
 }
 
 class _KendinEkleScreenState extends State<KendinEkleScreen> {
-  List> _notes = [ ];
-  @override
-  void initState() {
-    super.initState();
-    _loadNotes();
+  List> _notes = [];
+...
+      setState(() {
+        _notes = List>.from(jsonDecode(raw));
+      });
   }
 
   Future<void> _loadNotes() async {
