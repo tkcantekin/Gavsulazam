@@ -5,21 +5,31 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'ayarlar.dart';
 
 class NamazSurahInfo {
+  final String key;
   final int id;
   final String name;
   final int ayetCount;
   final String revelation;
   final int page;
   final int juz;
+  final int? startAyet;
+  final int? endAyet;
 
   const NamazSurahInfo({
+    required this.key,
     required this.id,
     required this.name,
     required this.ayetCount,
     required this.revelation,
     required this.page,
     required this.juz,
+    this.startAyet,
+    this.endAyet,
   });
+
+  String get ayetLabel => startAyet != null && endAyet != null
+      ? '$startAyet-$endAyet. Âyet ($ayetCount Âyet)'
+      : '$ayetCount Âyet';
 }
 
 class NamazVerse {
@@ -37,55 +47,60 @@ class NamazVerse {
 }
 
 const List<NamazSurahInfo> namazSureleriListesi = [
-  NamazSurahInfo(id: 1, name: 'Fâtiha Sûresi', ayetCount: 7, revelation: 'Mekkî', page: 1, juz: 1),
-  NamazSurahInfo(id: 93, name: 'Duhâ Sûresi', ayetCount: 11, revelation: 'Mekkî', page: 596, juz: 30),
-  NamazSurahInfo(id: 94, name: 'İnşirâh Sûresi', ayetCount: 8, revelation: 'Mekkî', page: 596, juz: 30),
-  NamazSurahInfo(id: 95, name: 'Tîn Sûresi', ayetCount: 8, revelation: 'Mekkî', page: 597, juz: 30),
-  NamazSurahInfo(id: 96, name: 'Alak Sûresi', ayetCount: 19, revelation: 'Mekkî', page: 597, juz: 30),
-  NamazSurahInfo(id: 97, name: 'Kadir Sûresi', ayetCount: 5, revelation: 'Mekkî', page: 598, juz: 30),
-  NamazSurahInfo(id: 98, name: 'Beyyine Sûresi', ayetCount: 8, revelation: 'Medenî', page: 598, juz: 30),
-  NamazSurahInfo(id: 99, name: 'Zilzâl Sûresi', ayetCount: 8, revelation: 'Medenî', page: 599, juz: 30),
-  NamazSurahInfo(id: 100, name: 'Âdiyât Sûresi', ayetCount: 11, revelation: 'Mekkî', page: 599, juz: 30),
-  NamazSurahInfo(id: 101, name: 'Kâria Sûresi', ayetCount: 11, revelation: 'Mekkî', page: 600, juz: 30),
-  NamazSurahInfo(id: 102, name: 'Tekâsür Sûresi', ayetCount: 8, revelation: 'Mekkî', page: 600, juz: 30),
-  NamazSurahInfo(id: 103, name: 'Asr Sûresi', ayetCount: 3, revelation: 'Mekkî', page: 601, juz: 30),
-  NamazSurahInfo(id: 104, name: 'Hümeze Sûresi', ayetCount: 9, revelation: 'Mekkî', page: 601, juz: 30),
-  NamazSurahInfo(id: 105, name: 'Fîl Sûresi', ayetCount: 5, revelation: 'Mekkî', page: 601, juz: 30),
-  NamazSurahInfo(id: 106, name: 'Kureyş Sûresi', ayetCount: 4, revelation: 'Mekkî', page: 602, juz: 30),
-  NamazSurahInfo(id: 107, name: 'Mâûn Sûresi', ayetCount: 7, revelation: 'Mekkî', page: 602, juz: 30),
-  NamazSurahInfo(id: 108, name: 'Kevser Sûresi', ayetCount: 3, revelation: 'Mekkî', page: 602, juz: 30),
-  NamazSurahInfo(id: 109, name: 'Kâfirûn Sûresi', ayetCount: 6, revelation: 'Mekkî', page: 603, juz: 30),
-  NamazSurahInfo(id: 110, name: 'Nasr Sûresi', ayetCount: 3, revelation: 'Medenî', page: 603, juz: 30),
-  NamazSurahInfo(id: 111, name: 'Tebbet Sûresi', ayetCount: 5, revelation: 'Mekkî', page: 603, juz: 30),
-  NamazSurahInfo(id: 112, name: 'İhlâs Sûresi', ayetCount: 4, revelation: 'Mekkî', page: 604, juz: 30),
-  NamazSurahInfo(id: 113, name: 'Felak Sûresi', ayetCount: 5, revelation: 'Mekkî', page: 604, juz: 30),
-  NamazSurahInfo(id: 114, name: 'Nâs Sûresi', ayetCount: 6, revelation: 'Mekkî', page: 604, juz: 30),
+  NamazSurahInfo(key: '1', id: 1, name: 'Fâtiha Sûresi', ayetCount: 7, revelation: 'Mekkî', page: 1, juz: 1),
+  NamazSurahInfo(key: '2_285_286', id: 2, name: 'Âmenerrasûlü (Bakara 285-286)', ayetCount: 2, revelation: 'Medenî', page: 49, juz: 3, startAyet: 285, endAyet: 286),
+  NamazSurahInfo(key: '3_18_19', id: 3, name: 'Âl-i İmrân (18-19)', ayetCount: 2, revelation: 'Medenî', page: 52, juz: 3, startAyet: 18, endAyet: 19),
+  NamazSurahInfo(key: '9_128_129', id: 9, name: 'Tevbe Sûresi (128-129)', ayetCount: 2, revelation: 'Medenî', page: 207, juz: 11, startAyet: 128, endAyet: 129),
+  NamazSurahInfo(key: '36', id: 36, name: 'Yâsîn Sûresi', ayetCount: 83, revelation: 'Mekkî', page: 440, juz: 22),
+  NamazSurahInfo(key: '59_20_24', id: 59, name: 'Haşr Sûresi Son 5 Âyet', ayetCount: 5, revelation: 'Medenî', page: 548, juz: 28, startAyet: 20, endAyet: 24),
+  NamazSurahInfo(key: '93', id: 93, name: 'Duhâ Sûresi', ayetCount: 11, revelation: 'Mekkî', page: 596, juz: 30),
+  NamazSurahInfo(key: '94', id: 94, name: 'İnşirâh Sûresi', ayetCount: 8, revelation: 'Mekkî', page: 596, juz: 30),
+  NamazSurahInfo(key: '95', id: 95, name: 'Tîn Sûresi', ayetCount: 8, revelation: 'Mekkî', page: 597, juz: 30),
+  NamazSurahInfo(key: '96', id: 96, name: 'Alak Sûresi', ayetCount: 19, revelation: 'Mekkî', page: 597, juz: 30),
+  NamazSurahInfo(key: '97', id: 97, name: 'Kadir Sûresi', ayetCount: 5, revelation: 'Mekkî', page: 598, juz: 30),
+  NamazSurahInfo(key: '98', id: 98, name: 'Beyyine Sûresi', ayetCount: 8, revelation: 'Medenî', page: 598, juz: 30),
+  NamazSurahInfo(key: '99', id: 99, name: 'Zilzâl Sûresi', ayetCount: 8, revelation: 'Medenî', page: 599, juz: 30),
+  NamazSurahInfo(key: '100', id: 100, name: 'Âdiyât Sûresi', ayetCount: 11, revelation: 'Mekkî', page: 599, juz: 30),
+  NamazSurahInfo(key: '101', id: 101, name: 'Kâria Sûresi', ayetCount: 11, revelation: 'Mekkî', page: 600, juz: 30),
+  NamazSurahInfo(key: '102', id: 102, name: 'Tekâsür Sûresi', ayetCount: 8, revelation: 'Mekkî', page: 600, juz: 30),
+  NamazSurahInfo(key: '103', id: 103, name: 'Asr Sûresi', ayetCount: 3, revelation: 'Mekkî', page: 601, juz: 30),
+  NamazSurahInfo(key: '104', id: 104, name: 'Hümeze Sûresi', ayetCount: 9, revelation: 'Mekkî', page: 601, juz: 30),
+  NamazSurahInfo(key: '105', id: 105, name: 'Fîl Sûresi', ayetCount: 5, revelation: 'Mekkî', page: 601, juz: 30),
+  NamazSurahInfo(key: '106', id: 106, name: 'Kureyş Sûresi', ayetCount: 4, revelation: 'Mekkî', page: 602, juz: 30),
+  NamazSurahInfo(key: '107', id: 107, name: 'Mâûn Sûresi', ayetCount: 7, revelation: 'Mekkî', page: 602, juz: 30),
+  NamazSurahInfo(key: '108', id: 108, name: 'Kevser Sûresi', ayetCount: 3, revelation: 'Mekkî', page: 602, juz: 30),
+  NamazSurahInfo(key: '109', id: 109, name: 'Kâfirûn Sûresi', ayetCount: 6, revelation: 'Mekkî', page: 603, juz: 30),
+  NamazSurahInfo(key: '110', id: 110, name: 'Nasr Sûresi', ayetCount: 3, revelation: 'Medenî', page: 603, juz: 30),
+  NamazSurahInfo(key: '111', id: 111, name: 'Tebbet Sûresi', ayetCount: 5, revelation: 'Mekkî', page: 603, juz: 30),
+  NamazSurahInfo(key: '112', id: 112, name: 'İhlâs Sûresi', ayetCount: 4, revelation: 'Mekkî', page: 604, juz: 30),
+  NamazSurahInfo(key: '113', id: 113, name: 'Felak Sûresi', ayetCount: 5, revelation: 'Mekkî', page: 604, juz: 30),
+  NamazSurahInfo(key: '114', id: 114, name: 'Nâs Sûresi', ayetCount: 6, revelation: 'Mekkî', page: 604, juz: 30),
 ];
 
 class NamazSureleriStorage {
-  static const String _lastIdKey = 'namaz_sure_last_id';
-  static const String _lastTsKey = 'namaz_sure_last_ts';
-  static const String _bookmarksKey = 'namaz_sure_bookmarks';
-  static const String _tagsKey = 'namaz_sure_tags_json';
+  static const String _lastKey = 'namaz_sure_last_key_v2';
+  static const String _lastTsKey = 'namaz_sure_last_ts_v2';
+  static const String _bookmarksKey = 'namaz_sure_bookmarks_v2';
+  static const String _tagsKey = 'namaz_sure_tags_v2';
 
-  static NamazSurahInfo findById(int id) {
+  static NamazSurahInfo findByKey(String key) {
     return namazSureleriListesi.firstWhere(
-      (s) => s.id == id,
+      (s) => s.key == key,
       orElse: () => namazSureleriListesi.first,
     );
   }
 
-  static Future<void> setLastSurah(int id) async {
+  static Future<void> setLastSurah(String key) async {
     final prefs = await SharedPreferences.getInstance();
-    await prefs.setInt(_lastIdKey, id);
+    await prefs.setString(_lastKey, key);
     await prefs.setInt(_lastTsKey, DateTime.now().millisecondsSinceEpoch);
   }
 
   static Future<({NamazSurahInfo surah, String timeAgo})> getLastSurah() async {
     final prefs = await SharedPreferences.getInstance();
-    final id = prefs.getInt(_lastIdKey) ?? namazSureleriListesi.first.id;
+    final key = prefs.getString(_lastKey) ?? namazSureleriListesi.first.key;
     final ts = prefs.getInt(_lastTsKey);
-    return (surah: findById(id), timeAgo: formatTimeAgo(ts));
+    return (surah: findByKey(key), timeAgo: formatTimeAgo(ts));
   }
 
   static String formatTimeAgo(int? timestampMs) {
@@ -99,38 +114,33 @@ class NamazSureleriStorage {
     return '${diff.inDays} gün önce';
   }
 
-  static Future<List<int>> getBookmarks() async {
+  static Future<List<String>> getBookmarks() async {
     final prefs = await SharedPreferences.getInstance();
-    final raw = prefs.getStringList(_bookmarksKey) ?? [];
-    return raw.map((e) => int.tryParse(e) ?? 0).where((e) => e > 0).toList();
+    return prefs.getStringList(_bookmarksKey) ?? [];
   }
 
-  static Future<void> toggleBookmark(int surahId) async {
+  static Future<void> toggleBookmark(String surahKey) async {
     final prefs = await SharedPreferences.getInstance();
-    final list = await getBookmarks();
-    if (list.contains(surahId)) {
-      list.remove(surahId);
+    final list = List<String>.from(await getBookmarks());
+    if (list.contains(surahKey)) {
+      list.remove(surahKey);
     } else {
-      list.add(surahId);
+      list.add(surahKey);
     }
-    await prefs.setStringList(
-      _bookmarksKey,
-      list.map((e) => e.toString()).toList(),
-    );
+    await prefs.setStringList(_bookmarksKey, list);
   }
 
-  static Future<Map<int, List<String>>> getAllTags() async {
+  static Future<Map<String, List<String>>> getAllTags() async {
     final prefs = await SharedPreferences.getInstance();
     final raw = prefs.getString(_tagsKey);
     if (raw == null) return {};
     try {
       final decoded = Map<String, dynamic>.from(jsonDecode(raw));
-      final map = <int, List<String>>{};
+      final map = <String, List<String>>{};
       for (final e in decoded.entries) {
-        final id = int.tryParse(e.key);
-        if (id != null && e.value is List) {
+        if (e.value is List) {
           final tags = (e.value as List).map((x) => x.toString()).toList();
-          if (tags.isNotEmpty) map[id] = tags;
+          if (tags.isNotEmpty) map[e.key] = tags;
         }
       }
       return map;
@@ -139,19 +149,16 @@ class NamazSureleriStorage {
     }
   }
 
-  static Future<void> saveTagsForSurah(int surahId, List<String> tags) async {
+  static Future<void> saveTagsForSurah(String surahKey, List<String> tags) async {
     final prefs = await SharedPreferences.getInstance();
     final all = await getAllTags();
     final clean = tags.map((e) => e.trim()).where((e) => e.isNotEmpty).toSet().toList();
     if (clean.isEmpty) {
-      all.remove(surahId);
+      all.remove(surahKey);
     } else {
-      all[surahId] = clean;
+      all[surahKey] = clean;
     }
-    final jsonMap = {
-      for (final e in all.entries) e.key.toString(): e.value,
-    };
-    await prefs.setString(_tagsKey, jsonEncode(jsonMap));
+    await prefs.setString(_tagsKey, jsonEncode(all));
   }
 }
 
@@ -176,8 +183,8 @@ class _NamazSureleriEkraniState extends State<NamazSureleriEkrani>
   String _query = '';
   NamazSurahInfo _lastSurah = namazSureleriListesi.first;
   String _lastTimeAgo = 'Başla';
-  List<int> _bookmarks = [];
-  Map<int, List<String>> _tagsMap = {};
+  List<String> _bookmarks = [];
+  Map<String, List<String>> _tagsMap = {};
   String _selectedTagFilter = 'Tümü';
 
   @override
@@ -226,7 +233,7 @@ class _NamazSureleriEkraniState extends State<NamazSureleriEkrani>
   }
 
   Future<void> _openTagDialog(NamazSurahInfo surah) async {
-    final existing = List<String>.from(_tagsMap[surah.id] ?? []);
+    final existing = List<String>.from(_tagsMap[surah.key] ?? []);
     final customCtrl = TextEditingController();
     const presets = ['Ezberlenecek', 'Ezberledim', 'Namazda Okunan', 'Favori'];
 
@@ -306,7 +313,7 @@ class _NamazSureleriEkraniState extends State<NamazSureleriEkrani>
                 foregroundColor: Colors.white,
               ),
               onPressed: () async {
-                await NamazSureleriStorage.saveTagsForSurah(surah.id, existing);
+                await NamazSureleriStorage.saveTagsForSurah(surah.key, existing);
                 if (ctx.mounted) Navigator.pop(ctx);
                 _reloadMeta();
               },
@@ -348,7 +355,7 @@ class _NamazSureleriEkraniState extends State<NamazSureleriEkrani>
           labelStyle: s.getLatinStyle(size: 13.5, weight: FontWeight.w700),
           tabs: const [
             Tab(icon: Icon(Icons.article_outlined, size: 19), text: 'Fihrist'),
-            Tab(icon: Icon(Icons.bookmark_border_rounded, size: 19), text: 'Okumalarım'),
+            Tab(icon: Icon(Icons.bookmark_border_rounded, size: 19), text: 'Okumalar'),
             Tab(icon: Icon(Icons.label_outline_rounded, size: 19), text: 'Etiketlerim'),
           ],
         ),
@@ -418,7 +425,7 @@ class _NamazSureleriEkraniState extends State<NamazSureleriEkrani>
 
   Widget _buildOkumalarimTab(AppSettings s) {
     final bookmarkedSurahs = namazSureleriListesi
-        .where((e) => _bookmarks.contains(e.id))
+        .where((e) => _bookmarks.contains(e.key))
         .toList();
 
     return ListView(
@@ -448,7 +455,7 @@ class _NamazSureleriEkraniState extends State<NamazSureleriEkrani>
                     Text(
                       _lastSurah.name,
                       style: s.getLatinStyle(
-                        size: 19,
+                        size: 18,
                         weight: FontWeight.w800,
                         color: Colors.white,
                       ),
@@ -517,7 +524,7 @@ class _NamazSureleriEkraniState extends State<NamazSureleriEkrani>
     }
 
     final taggedSurahs = namazSureleriListesi.where((surah) {
-      final tags = _tagsMap[surah.id] ?? [];
+      final tags = _tagsMap[surah.key] ?? [];
       if (tags.isEmpty) return false;
       if (_selectedTagFilter == 'Tümü') return true;
       return tags.contains(_selectedTagFilter);
@@ -569,9 +576,9 @@ class _NamazSureleriEkraniState extends State<NamazSureleriEkrani>
   }
 
   Widget _surahTile(AppSettings s, NamazSurahInfo surah) {
-    final isLast = _lastSurah.id == surah.id;
-    final isBookmarked = _bookmarks.contains(surah.id);
-    final tags = _tagsMap[surah.id] ?? [];
+    final isLast = _lastSurah.key == surah.key;
+    final isBookmarked = _bookmarks.contains(surah.key);
+    final tags = _tagsMap[surah.key] ?? [];
 
     return InkWell(
       onTap: () => _openSurah(surah),
@@ -616,14 +623,14 @@ class _NamazSureleriEkraniState extends State<NamazSureleriEkrani>
                       Text(
                         surah.name,
                         style: s.getLatinStyle(
-                          size: 16,
+                          size: 15.5,
                           weight: FontWeight.w700,
                           color: s.textPrimary,
                         ),
                       ),
                       const SizedBox(height: 2),
                       Text(
-                        '${surah.ayetCount} Âyet • ${surah.revelation} • Sayfa ${surah.page}',
+                        '${surah.ayetLabel} • ${surah.revelation} • Sayfa ${surah.page}',
                         style: s.getLatinStyle(
                           size: 12.5,
                           color: s.textSecondary,
@@ -642,14 +649,14 @@ class _NamazSureleriEkraniState extends State<NamazSureleriEkrani>
                   onPressed: () => _openTagDialog(surah),
                 ),
                 IconButton(
-                  tooltip: isBookmarked ? 'Okumalarımdan Kaldır' : 'Okumalarıma Ekle',
+                  tooltip: isBookmarked ? 'Okumalardan Kaldır' : 'Okumalara Ekle',
                   icon: Icon(
                     isBookmarked ? Icons.bookmark : Icons.bookmark_border,
                     color: isBookmarked ? s.primaryColor : s.textSecondary,
                     size: 22,
                   ),
                   onPressed: () async {
-                    await NamazSureleriStorage.toggleBookmark(surah.id);
+                    await NamazSureleriStorage.toggleBookmark(surah.key);
                     _reloadMeta();
                   },
                 ),
@@ -725,18 +732,18 @@ class _NamazSureOkumaEkraniState extends State<NamazSureOkumaEkrani> {
       _hasError = false;
     });
 
-    await NamazSureleriStorage.setLastSurah(surah.id);
+    await NamazSureleriStorage.setLastSurah(surah.key);
     final bms = await NamazSureleriStorage.getBookmarks();
     final allTags = await NamazSureleriStorage.getAllTags();
     if (mounted) {
       setState(() {
-        _isBookmarked = bms.contains(surah.id);
-        _tags = List<String>.from(allTags[surah.id] ?? []);
+        _isBookmarked = bms.contains(surah.key);
+        _tags = List<String>.from(allTags[surah.key] ?? []);
       });
     }
 
     final prefs = await SharedPreferences.getInstance();
-    final cacheKey = 'namaz_sure_cache_v1_${surah.id}';
+    final cacheKey = 'namaz_sure_cache_v2_${surah.key}';
     final cached = prefs.getString(cacheKey);
     if (cached != null) {
       final list = _decodeVerses(cached);
@@ -755,7 +762,7 @@ class _NamazSureOkumaEkraniState extends State<NamazSureOkumaEkrani> {
     try {
       final res = await http
           .get(Uri.parse('https://api.acikkuran.com/surah/${surah.id}'))
-          .timeout(const Duration(seconds: 12));
+          .timeout(const Duration(seconds: 20));
       if (res.statusCode == 200) {
         final data = jsonDecode(res.body)['data'];
         final List rawVerses = data['verses'] as List;
@@ -777,7 +784,7 @@ class _NamazSureOkumaEkraniState extends State<NamazSureOkumaEkrani> {
         final res = await http
             .get(Uri.parse(
                 'https://api.alquran.cloud/v1/surah/${surah.id}/editions/quran-uthmani,tr.diyanet'))
-            .timeout(const Duration(seconds: 12));
+            .timeout(const Duration(seconds: 20));
         if (res.statusCode == 200) {
           final List editions = jsonDecode(res.body)['data'] as List;
           if (editions.length >= 2) {
@@ -796,6 +803,15 @@ class _NamazSureOkumaEkraniState extends State<NamazSureOkumaEkrani> {
           }
         }
       } catch (_) {}
+    }
+
+    if (fetched.isNotEmpty &&
+        surah.startAyet != null &&
+        surah.endAyet != null) {
+      fetched = fetched
+          .where((v) =>
+              v.number >= surah.startAyet! && v.number <= surah.endAyet!)
+          .toList();
     }
 
     if (fetched.isNotEmpty) {
@@ -920,7 +936,7 @@ class _NamazSureOkumaEkraniState extends State<NamazSureOkumaEkrani> {
               ),
               onPressed: () async {
                 await NamazSureleriStorage.saveTagsForSurah(
-                    _currentSurah.id, existing);
+                    _currentSurah.key, existing);
                 if (mounted) setState(() => _tags = existing);
                 if (ctx.mounted) Navigator.pop(ctx);
               },
@@ -936,7 +952,7 @@ class _NamazSureOkumaEkraniState extends State<NamazSureOkumaEkrani> {
   Widget build(BuildContext context) {
     final s = widget.settings;
     final currentIdx =
-        namazSureleriListesi.indexWhere((e) => e.id == _currentSurah.id);
+        namazSureleriListesi.indexWhere((e) => e.key == _currentSurah.key);
     final hasPrev = currentIdx > 0;
     final hasNext =
         currentIdx >= 0 && currentIdx < namazSureleriListesi.length - 1;
@@ -952,13 +968,13 @@ class _NamazSureOkumaEkraniState extends State<NamazSureOkumaEkrani> {
             Text(
               _currentSurah.name,
               style: s.getLatinStyle(
-                size: 17.5,
+                size: 17,
                 weight: FontWeight.w700,
                 color: Colors.white,
               ),
             ),
             Text(
-              '${_currentSurah.id}. Sûre • ${_currentSurah.ayetCount} Âyet • ${_currentSurah.revelation}',
+              '${_currentSurah.id}. Sûre • ${_currentSurah.ayetLabel} • ${_currentSurah.revelation}',
               style: s.getLatinStyle(size: 11.5, color: Colors.white70),
             ),
           ],
@@ -970,10 +986,10 @@ class _NamazSureOkumaEkraniState extends State<NamazSureOkumaEkrani> {
             onPressed: _openTagDialog,
           ),
           IconButton(
-            tooltip: _isBookmarked ? 'Okumalarımdan Kaldır' : 'Okumalarıma Ekle',
+            tooltip: _isBookmarked ? 'Okumalardan Kaldır' : 'Okumalara Ekle',
             icon: Icon(_isBookmarked ? Icons.bookmark : Icons.bookmark_border),
             onPressed: () async {
-              await NamazSureleriStorage.toggleBookmark(_currentSurah.id);
+              await NamazSureleriStorage.toggleBookmark(_currentSurah.key);
               setState(() => _isBookmarked = !_isBookmarked);
             },
           ),
