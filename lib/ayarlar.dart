@@ -101,12 +101,12 @@ class AppSettings extends ChangeNotifier {
   };
 
   static const Map<String, Map<String, String>> defaultMenus = {
-    'dua': {'title': 'Duâ', 'icon': 'islamic_dua_hands'},
-    'zikir': {'title': 'Zikir', 'icon': 'islamic_tesbih'},
-    'salavat': {'title': 'Salavat-ı Şerife', 'icon': 'islamic_muhammed'},
-    'kendin_ekle': {'title': 'Kendin Ekle', 'icon': 'islamic_person_add'},
     'esma_husna': {'title': 'Esmaül Hüsna', 'icon': 'islamic_allah'},
     'esma_1001': {'title': '1001 Esma', 'icon': 'islamic_kaaba'},
+    'salavat': {'title': 'Salavat-ı Şerife', 'icon': 'islamic_muhammed'},
+    'zikir': {'title': 'Zikir', 'icon': 'islamic_tesbih'},
+    'dua': {'title': 'Duâ', 'icon': 'islamic_dua_hands'},
+    'kendin_ekle': {'title': 'Kendin Ekle', 'icon': 'islamic_person_add'},
   };
 
   Map<String, String> menuTitles = {
@@ -366,10 +366,156 @@ class _IslamicVectorPainter extends CustomPainter {
       _drawArabicGlyph(
           canvas, Offset(w * 0.5, h * 0.48), 'اَللّٰهُ', w * 0.64, color);
     } else if (type == 'islamic_muhammed') {
-      _drawArabicGlyph(
-          canvas, Offset(w * 0.64, h * 0.48), 'مُحَمَّدٌ', w * 0.48, color);
-      _drawArabicGlyph(
-          canvas, Offset(w * 0.20, h * 0.46), 'عليه السلام', w * 0.17, color);
+      final thin = Paint()
+        ..color = color
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = w * 0.026
+        ..strokeCap = StrokeCap.round
+        ..strokeJoin = StrokeJoin.round
+        ..isAntiAlias = true;
+
+      canvas.drawPath(
+        Path()
+          ..moveTo(w * 0.46, h * 0.04)
+          ..lineTo(w * 0.49, h * 0.11)
+          ..lineTo(w * 0.54, h * 0.03)
+          ..lineTo(w * 0.51, h * 0.04)
+          ..lineTo(w * 0.49, h * 0.08)
+          ..lineTo(w * 0.47, h * 0.03)
+          ..close(),
+        fill,
+      );
+
+      canvas.drawPath(
+        Path()
+          ..moveTo(w * 0.71, h * 0.10)
+          ..quadraticBezierTo(w * 0.50, h * 0.16, w * 0.34, h * 0.28)
+          ..quadraticBezierTo(w * 0.31, h * 0.32, w * 0.36, h * 0.35)
+          ..quadraticBezierTo(w * 0.35, h * 0.31, w * 0.38, h * 0.28)
+          ..quadraticBezierTo(w * 0.54, h * 0.18, w * 0.70, h * 0.12)
+          ..close(),
+        fill,
+      );
+
+      canvas.drawOval(
+        Rect.fromCenter(
+            center: Offset(w * 0.28, h * 0.16),
+            width: w * 0.075,
+            height: h * 0.065),
+        thin,
+      );
+      canvas.drawPath(
+        Path()
+          ..moveTo(w * 0.31, h * 0.17)
+          ..quadraticBezierTo(w * 0.25, h * 0.27, w * 0.13, h * 0.32)
+          ..quadraticBezierTo(w * 0.24, h * 0.24, w * 0.30, h * 0.15)
+          ..close(),
+        fill,
+      );
+
+      canvas.drawOval(
+        Rect.fromCenter(
+            center: Offset(w * 0.84, h * 0.19),
+            width: w * 0.065,
+            height: h * 0.06),
+        thin,
+      );
+      canvas.drawPath(
+        Path()
+          ..moveTo(w * 0.86, h * 0.21)
+          ..quadraticBezierTo(w * 0.78, h * 0.27, w * 0.68, h * 0.31)
+          ..quadraticBezierTo(w * 0.77, h * 0.25, w * 0.84, h * 0.20)
+          ..close(),
+        fill,
+      );
+
+      canvas.drawPath(
+        Path()
+          ..moveTo(w * 0.52, h * 0.25)
+          ..lineTo(w * 0.53, h * 0.31)
+          ..lineTo(w * 0.56, h * 0.26)
+          ..lineTo(w * 0.59, h * 0.31)
+          ..lineTo(w * 0.60, h * 0.24),
+        thin..strokeWidth = w * 0.030,
+      );
+      canvas.drawLine(
+        Offset(w * 0.67, h * 0.36),
+        Offset(w * 0.53, h * 0.44),
+        thin..strokeWidth = w * 0.030,
+      );
+
+      canvas.drawPath(
+        Path()
+          ..moveTo(w * 0.72, h * 0.45)
+          ..cubicTo(w * 0.74, h * 0.37, w * 0.88, h * 0.38, w * 0.90, h * 0.49)
+          ..lineTo(w * 0.95, h * 0.62)
+          ..lineTo(w * 0.91, h * 0.64)
+          ..quadraticBezierTo(w * 0.76, h * 0.63, w * 0.61, h * 0.68)
+          ..quadraticBezierTo(w * 0.59, h * 0.77, w * 0.68, h * 0.86)
+          ..lineTo(w * 0.66, h * 0.92)
+          ..quadraticBezierTo(w * 0.52, h * 0.89, w * 0.50, h * 0.74)
+          ..quadraticBezierTo(w * 0.50, h * 0.63, w * 0.66, h * 0.58)
+          ..lineTo(w * 0.84, h * 0.54)
+          ..cubicTo(w * 0.84, h * 0.46, w * 0.75, h * 0.45, w * 0.72, h * 0.49)
+          ..close(),
+        fill,
+      );
+
+      canvas.drawPath(
+        Path()
+          ..moveTo(w * 0.43, h * 0.36)
+          ..quadraticBezierTo(w * 0.50, h * 0.54, w * 0.52, h * 0.73)
+          ..cubicTo(w * 0.50, h * 0.88, w * 0.25, h * 0.96, w * 0.17, h * 0.84)
+          ..quadraticBezierTo(w * 0.16, h * 0.76, w * 0.21, h * 0.68)
+          ..lineTo(w * 0.25, h * 0.74)
+          ..quadraticBezierTo(w * 0.22, h * 0.81, w * 0.28, h * 0.85)
+          ..cubicTo(w * 0.37, h * 0.87, w * 0.46, h * 0.78, w * 0.46, h * 0.68)
+          ..quadraticBezierTo(w * 0.45, h * 0.53, w * 0.40, h * 0.41)
+          ..close(),
+        fill,
+      );
+
+      final aleyhiStroke = Paint()
+        ..color = color
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = w * 0.024
+        ..strokeCap = StrokeCap.round
+        ..strokeJoin = StrokeJoin.round
+        ..isAntiAlias = true;
+      canvas.drawLine(
+          Offset(w * 0.09, h * 0.48), Offset(w * 0.23, h * 0.36), aleyhiStroke);
+      canvas.drawPath(
+        Path()
+          ..moveTo(w * 0.05, h * 0.39)
+          ..quadraticBezierTo(w * 0.09, h * 0.47, w * 0.11, h * 0.56)
+          ..lineTo(w * 0.28, h * 0.55),
+        aleyhiStroke,
+      );
+      canvas.drawLine(
+          Offset(w * 0.14, h * 0.44), Offset(w * 0.14, h * 0.56), aleyhiStroke);
+      canvas.drawPath(
+        Path()
+          ..moveTo(w * 0.22, h * 0.39)
+          ..quadraticBezierTo(w * 0.27, h * 0.47, w * 0.24, h * 0.56),
+        aleyhiStroke,
+      );
+      canvas.drawPath(
+        Path()
+          ..moveTo(w * 0.35, h * 0.52)
+          ..quadraticBezierTo(w * 0.29, h * 0.56, w * 0.37, h * 0.58)
+          ..quadraticBezierTo(w * 0.26, h * 0.64, w * 0.10, h * 0.61),
+        aleyhiStroke,
+      );
+      canvas.drawCircle(Offset(w * 0.24, h * 0.68), w * 0.013, fill);
+      canvas.drawCircle(Offset(w * 0.27, h * 0.67), w * 0.013, fill);
+      canvas.drawLine(
+          Offset(w * 0.08, h * 0.69), Offset(w * 0.16, h * 0.66), aleyhiStroke);
+
+      canvas.drawLine(
+          Offset(w * 0.40, h * 0.92),
+          Offset(w * 0.43, h * 0.96),
+          thin..strokeWidth = w * 0.028);
+      canvas.drawCircle(Offset(w * 0.47, h * 0.91), w * 0.016, fill);
     } else if (type == 'islamic_person_add') {
       canvas.saveLayer(Offset.zero & size, Paint());
       canvas.drawCircle(Offset(w * 0.41, h * 0.30), w * 0.19, fill);
