@@ -957,13 +957,40 @@ class _HomeScreenState extends State<HomeScreen> {
           children: [
             _moduleCard(
               s: s,
-              menuKey: 'dua',
-              onTap: () => widget.onNavigate(1),
+              menuKey: 'esma_husna',
+              onTap: () {
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => EsmaListeEkrani(
+                      settings: s,
+                      baslik: s.getMenuTitle('esma_husna'),
+                      items: esmaulHusnaListesi,
+                      storageKey: 'esma_husna_bookmark',
+                      yanYanaDuzen: true,
+                    ),
+                  ),
+                );
+              },
             ),
             _moduleCard(
               s: s,
-              menuKey: 'zikir',
-              onTap: () => widget.onNavigate(2),
+              menuKey: 'esma_1001',
+              onTap: () {
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => EsmaListeEkrani(
+                      settings: s,
+                      baslik: s.getMenuTitle('esma_1001'),
+                      items: esma1001Listesi,
+                      storageKey: 'esma_1001_bookmark',
+                      yanYanaDuzen: false,
+                      is1001Esma: true,
+                    ),
+                  ),
+                );
+              },
             ),
             _moduleCard(
               s: s,
@@ -972,62 +999,18 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
             _moduleCard(
               s: s,
+              menuKey: 'zikir',
+              onTap: () => widget.onNavigate(2),
+            ),
+            _moduleCard(
+              s: s,
+              menuKey: 'dua',
+              onTap: () => widget.onNavigate(1),
+            ),
+            _moduleCard(
+              s: s,
               menuKey: 'kendin_ekle',
               onTap: () => widget.onNavigate(4),
-            ),
-          ],
-        ),
-        const SizedBox(height: 10),
-
-        Row(
-          children: [
-            Expanded(
-              child: SizedBox(
-                height: 112,
-                child: _moduleCard(
-                  s: s,
-                  menuKey: 'esma_husna',
-                  onTap: () {
-                    Navigator.push(
-                      context,
-                      MaterialPageRoute(
-                        builder: (_) => EsmaListeEkrani(
-                          settings: s,
-                          baslik: s.getMenuTitle('esma_husna'),
-                          items: esmaulHusnaListesi,
-                          storageKey: 'esma_husna_bookmark',
-                          yanYanaDuzen: true,
-                        ),
-                      ),
-                    );
-                  },
-                ),
-              ),
-            ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: SizedBox(
-                height: 112,
-                child: _moduleCard(
-                  s: s,
-                  menuKey: 'esma_1001',
-                  onTap: () {
-                    Navigator.push(
-                      context,
-                      MaterialPageRoute(
-                        builder: (_) => EsmaListeEkrani(
-                          settings: s,
-                          baslik: s.getMenuTitle('esma_1001'),
-                          items: esma1001Listesi,
-                          storageKey: 'esma_1001_bookmark',
-                          yanYanaDuzen: false,
-                          is1001Esma: true,
-                        ),
-                      ),
-                    );
-                  },
-                ),
-              ),
             ),
           ],
         ),
@@ -1044,7 +1027,7 @@ class _HomeScreenState extends State<HomeScreen> {
       onTap: onTap,
       borderRadius: BorderRadius.circular(14),
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
         decoration: BoxDecoration(
           color: s.cardColor,
           borderRadius: BorderRadius.circular(14),
@@ -1053,8 +1036,8 @@ class _HomeScreenState extends State<HomeScreen> {
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            s.buildMenuIcon(menuKey, color: s.primaryColor, size: 36),
-            const SizedBox(height: 6),
+            s.buildMenuIcon(menuKey, color: s.primaryColor, size: 40),
+            const SizedBox(height: 5),
             Text(
               s.getMenuTitle(menuKey),
               textAlign: TextAlign.center,
