@@ -340,6 +340,7 @@ class _HomeScreenState extends State<HomeScreen> {
     super.initState();
     _loadLastNamazSurah();
     _fetchPrayerTimes();
+    NamazSureleriStorage.syncAllOffline();
     _timer = Timer.periodic(const Duration(seconds: 1), (_) {
       _updateNextPrayer();
     });
@@ -1373,7 +1374,6 @@ class _RisaletEmblemPainter extends CustomPainter {
     final h = size.height;
     const cream = Color(0xFFFAF6EC);
 
-    // 1) Mihrap kemeri (sivri İslami kemer)
     final archPath = Path()
       ..moveTo(w * 0.16, h * 0.72)
       ..lineTo(w * 0.16, h * 0.44)
@@ -1390,7 +1390,6 @@ class _RisaletEmblemPainter extends CustomPainter {
         ..isAntiAlias = true,
     );
 
-    // Kemer içi ince geometrik hatlar
     canvas.save();
     canvas.clipPath(archPath);
     final latticePaint = Paint()
@@ -1405,7 +1404,8 @@ class _RisaletEmblemPainter extends CustomPainter {
       ..cubicTo(w * 0.61, h * 0.23, w * 0.77, h * 0.30, w * 0.77, h * 0.46)
       ..lineTo(w * 0.77, h * 0.70);
     canvas.drawPath(innerArch, latticePaint);
-    canvas.drawLine(Offset(w * 0.50, h * 0.04), Offset(w * 0.50, h * 0.15), latticePaint);
+    canvas.drawLine(
+        Offset(w * 0.50, h * 0.04), Offset(w * 0.50, h * 0.15), latticePaint);
     canvas.restore();
 
     canvas.drawPath(
@@ -1418,7 +1418,6 @@ class _RisaletEmblemPainter extends CustomPainter {
         ..isAntiAlias = true,
     );
 
-    // 2) Tepe 8 köşeli yıldız
     _drawOctagram(
       canvas,
       Offset(w * 0.50, h * 0.20),
@@ -1430,7 +1429,6 @@ class _RisaletEmblemPainter extends CustomPainter {
         ..isAntiAlias = true,
     );
 
-    // 3) Hilal
     final moonOuter = Path()
       ..addOval(Rect.fromCircle(
           center: Offset(w * 0.50, h * 0.36), radius: w * 0.090));
@@ -1445,7 +1443,6 @@ class _RisaletEmblemPainter extends CustomPainter {
         ..isAntiAlias = true,
     );
 
-    // 4) Kubbe silueti
     canvas.drawLine(
       Offset(w * 0.50, h * 0.44),
       Offset(w * 0.50, h * 0.49),
@@ -1468,7 +1465,6 @@ class _RisaletEmblemPainter extends CustomPainter {
         ..isAntiAlias = true,
     );
 
-    // 5) Açık kitap (alt gövde ve sayfalar)
     final coverPath = Path()
       ..moveTo(w * 0.50, h * 0.90)
       ..quadraticBezierTo(w * 0.28, h * 0.82, w * 0.05, h * 0.86)
@@ -1524,7 +1520,6 @@ class _RisaletEmblemPainter extends CustomPainter {
       pageLine,
     );
 
-    // Alt elmas süs
     final diamond = Path()
       ..moveTo(w * 0.50, h * 0.91)
       ..lineTo(w * 0.54, h * 0.95)
@@ -1570,15 +1565,18 @@ class _RisaletBottomOrnamentPainter extends CustomPainter {
       ..strokeCap = StrokeCap.round
       ..isAntiAlias = true;
 
-    canvas.drawLine(Offset(w * 0.04, h * 0.5), Offset(w * 0.36, h * 0.5), linePaint);
-    canvas.drawLine(Offset(w * 0.64, h * 0.5), Offset(w * 0.96, h * 0.5), linePaint);
+    canvas.drawLine(
+        Offset(w * 0.04, h * 0.5), Offset(w * 0.36, h * 0.5), linePaint);
+    canvas.drawLine(
+        Offset(w * 0.64, h * 0.5), Offset(w * 0.96, h * 0.5), linePaint);
 
     final starPaint = Paint()
       ..color = color
       ..style = PaintingStyle.stroke
       ..strokeWidth = 1.2
       ..isAntiAlias = true;
-    final rect = Rect.fromCenter(center: Offset.zero, width: h * 0.65, height: h * 0.65);
+    final rect =
+        Rect.fromCenter(center: Offset.zero, width: h * 0.65, height: h * 0.65);
     canvas.save();
     canvas.translate(w * 0.5, h * 0.5);
     canvas.drawRect(rect, starPaint);
