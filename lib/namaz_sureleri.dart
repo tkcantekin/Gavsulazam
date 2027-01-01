@@ -15,6 +15,7 @@ class NamazSurahInfo {
   final int juz;
   final int? startAyet;
   final int? endAyet;
+  final String? sureNote;
 
   const NamazSurahInfo({
     required this.key,
@@ -26,11 +27,15 @@ class NamazSurahInfo {
     required this.juz,
     this.startAyet,
     this.endAyet,
+    this.sureNote,
   });
 
-  String get ayetLabel => startAyet != null && endAyet != null
-      ? '$startAyet-$endAyet. Âyet ($ayetCount Âyet)'
-      : '$ayetCount Âyet';
+  String get ayetLabel {
+    final base = startAyet != null && endAyet != null
+        ? '$startAyet-$endAyet. Âyet ($ayetCount Âyet)'
+        : '$ayetCount Âyet';
+    return sureNote != null ? '$sureNote • $base' : base;
+  }
 }
 
 class NamazVerse {
@@ -49,11 +54,11 @@ class NamazVerse {
 
 const List<NamazSurahInfo> namazSureleriListesi = [
   NamazSurahInfo(key: '1', id: 1, name: 'Fâtiha Sûresi', ayetCount: 7, revelation: 'Mekkî', page: 1, juz: 1),
-  NamazSurahInfo(key: '2_285_286', id: 2, name: 'Âmenerrasûlü (Bakara 285-286)', ayetCount: 2, revelation: 'Medenî', page: 49, juz: 3, startAyet: 285, endAyet: 286),
-  NamazSurahInfo(key: '3_18_19', id: 3, name: 'Âl-i İmrân (18-19)', ayetCount: 2, revelation: 'Medenî', page: 52, juz: 3, startAyet: 18, endAyet: 19),
-  NamazSurahInfo(key: '9_128_129', id: 9, name: 'Tevbe Sûresi (128-129)', ayetCount: 2, revelation: 'Medenî', page: 207, juz: 11, startAyet: 128, endAyet: 129),
+  NamazSurahInfo(key: '2_285_286', id: 2, name: 'Âmenerrasûlü', ayetCount: 2, revelation: 'Medenî', page: 49, juz: 3, startAyet: 285, endAyet: 286, sureNote: 'Bakara Sûresi'),
+  NamazSurahInfo(key: '3_18_19', id: 3, name: 'Âl-i İmrân Sûresi', ayetCount: 2, revelation: 'Medenî', page: 52, juz: 3, startAyet: 18, endAyet: 19),
+  NamazSurahInfo(key: '9_128_129', id: 9, name: 'Tevbe Sûresi', ayetCount: 2, revelation: 'Medenî', page: 207, juz: 11, startAyet: 128, endAyet: 129),
   NamazSurahInfo(key: '36', id: 36, name: 'Yâsîn Sûresi', ayetCount: 83, revelation: 'Mekkî', page: 440, juz: 22),
-  NamazSurahInfo(key: '59_20_24', id: 59, name: 'Haşr Sûresi Son 5 Âyet', ayetCount: 5, revelation: 'Medenî', page: 548, juz: 28, startAyet: 20, endAyet: 24),
+  NamazSurahInfo(key: '59_20_24', id: 59, name: 'Haşr Sûresi', ayetCount: 5, revelation: 'Medenî', page: 548, juz: 28, startAyet: 20, endAyet: 24),
   NamazSurahInfo(key: '93', id: 93, name: 'Duhâ Sûresi', ayetCount: 11, revelation: 'Mekkî', page: 596, juz: 30),
   NamazSurahInfo(key: '94', id: 94, name: 'İnşirâh Sûresi', ayetCount: 8, revelation: 'Mekkî', page: 596, juz: 30),
   NamazSurahInfo(key: '95', id: 95, name: 'Tîn Sûresi', ayetCount: 8, revelation: 'Mekkî', page: 597, juz: 30),
@@ -377,7 +382,9 @@ class _NamazSureleriEkraniState extends State<NamazSureleriEkrani>
     final filtered = q.isEmpty
         ? namazSureleriListesi
         : namazSureleriListesi.where((item) {
-            return _lowerTr(item.name).contains(q) || '${item.id}' == q;
+            return _lowerTr(item.name).contains(q) ||
+                _lowerTr(item.sureNote ?? '').contains(q) ||
+                '${item.id}' == q;
           }).toList();
 
     return Column(
@@ -737,9 +744,31 @@ class _NamazSureOkumaEkraniState extends State<NamazSureOkumaEkrani> {
       case 'Lateef':
         return GoogleFonts.lateef(fontSize: sz + 2, height: 1.85, color: c);
       default:
-        // Amiri (Klasik Osmanlı / Anadolu Nesih Hattı - yuvarlak cezim ve net hareke)
         return GoogleFonts.amiri(fontSize: sz, height: 1.95, color: c);
     }
+  }
+
+  String _stripLeadingBesmele(String arabic, int surahId, int verseNum) {
+    var out = arabic.trim();
+    if (surahId == 1 || verseNum != 1) return out;
+    const besmeleVariants = [
+      'بِسْمِ اللَّهِ الرَّحْمَنِ الرَّحِيمِ',
+      'بِسْمِ اللّٰهِ الرَّحْمٰنِ الرَّحِيمِ',
+      'بِسْمِ ٱللَّهِ ٱلرَّحْمَـٰنِ ٱلرَّحِيمِ',
+    ];
+    for (final b in besmeleVariants) {
+      if (out.startsWith(b)) {
+        out = out.substring(b.length).trim();
+        break;
+      }
+    }
+    out = out
+        .replaceFirst(
+          RegExp(r'^بِسْمِ\s+\S+\s+الرَّحْ[^\s]+\s+الرَّحِيمِ\s*'),
+          '',
+        )
+        .trim();
+    return out;
   }
 
   String _turkishLower(String input) =>
@@ -856,10 +885,11 @@ class _NamazSureOkumaEkraniState extends State<NamazSureOkumaEkrani> {
     await prefs.remove('namaz_sure_cache_v2_${surah.key}');
     await prefs.remove('namaz_sure_cache_v3_${surah.key}');
     await prefs.remove('namaz_sure_cache_v4_${surah.key}');
-    final cacheKey = 'namaz_sure_cache_v5_${surah.key}';
+    await prefs.remove('namaz_sure_cache_v5_${surah.key}');
+    final cacheKey = 'namaz_sure_cache_v6_${surah.key}';
     final cached = prefs.getString(cacheKey);
     if (cached != null) {
-      final list = _decodeVerses(cached);
+      final list = _decodeVerses(cached, surah.id);
       if (list.isNotEmpty) {
         if (mounted) {
           setState(() {
@@ -888,9 +918,11 @@ class _NamazSureOkumaEkraniState extends State<NamazSureOkumaEkrani> {
               final ar = arAyahs[i];
               final ok = i < okAyahs.length ? okAyahs[i] : null;
               final tr = i < trAyahs.length ? trAyahs[i] : null;
+              final num = (ar['numberInSurah'] as int?) ?? (i + 1);
               fetched.add(NamazVerse(
-                number: (ar['numberInSurah'] as int?) ?? (i + 1),
-                arabic: (ar['text'] ?? '').toString().trim(),
+                number: num,
+                arabic: _stripLeadingBesmele(
+                    (ar['text'] ?? '').toString(), surah.id, num),
                 transcription: ok != null
                     ? _formatTurkishOkunus((ok['text'] ?? '').toString())
                     : '',
@@ -908,13 +940,14 @@ class _NamazSureOkumaEkraniState extends State<NamazSureOkumaEkrani> {
       if (fetched.isNotEmpty) break;
     }
 
-    if (fetched.isNotEmpty &&
-        surah.startAyet != null &&
-        surah.endAyet != null) {
-      fetched = fetched
-          .where((v) =>
-              v.number >= surah.startAyet! && v.number <= surah.endAyet!)
-          .toList();
+    if (fetched.isNotEmpty) {
+      fetched.sort((a, b) => a.number.compareTo(b.number));
+      if (surah.startAyet != null && surah.endAyet != null) {
+        fetched = fetched
+            .where((v) =>
+                v.number >= surah.startAyet! && v.number <= surah.endAyet!)
+            .toList();
+      }
     }
 
     if (fetched.isNotEmpty) {
@@ -941,17 +974,20 @@ class _NamazSureOkumaEkraniState extends State<NamazSureOkumaEkrani> {
     }
   }
 
-  List<NamazVerse> _decodeVerses(String raw) {
+  List<NamazVerse> _decodeVerses(String raw, int surahId) {
     try {
       final List list = jsonDecode(raw) as List;
-      return list
-          .map((e) => NamazVerse(
-                number: (e['n'] as int?) ?? 1,
-                arabic: (e['a'] ?? '').toString(),
-                transcription: _formatTurkishOkunus((e['t'] ?? '').toString()),
-                meal: (e['m'] ?? '').toString(),
-              ))
-          .toList();
+      final out = list.map((e) {
+        final num = (e['n'] as int?) ?? 1;
+        return NamazVerse(
+          number: num,
+          arabic: _stripLeadingBesmele((e['a'] ?? '').toString(), surahId, num),
+          transcription: _formatTurkishOkunus((e['t'] ?? '').toString()),
+          meal: (e['m'] ?? '').toString(),
+        );
+      }).toList();
+      out.sort((a, b) => a.number.compareTo(b.number));
+      return out;
     } catch (_) {
       return [];
     }
@@ -1059,6 +1095,7 @@ class _NamazSureOkumaEkraniState extends State<NamazSureOkumaEkrani> {
     final hasPrev = currentIdx > 0;
     final hasNext =
         currentIdx >= 0 && currentIdx < namazSureleriListesi.length - 1;
+    final showTopBesmele = _currentSurah.id != 1 && _currentSurah.id != 9;
 
     return Scaffold(
       backgroundColor: s.backgroundColor,
@@ -1158,9 +1195,9 @@ class _NamazSureOkumaEkraniState extends State<NamazSureOkumaEkrani> {
                       )
                     : ListView.builder(
                         padding: const EdgeInsets.all(14),
-                        itemCount: _verses.length + (_currentSurah.id != 1 ? 1 : 0),
+                        itemCount: _verses.length + (showTopBesmele ? 1 : 0),
                         itemBuilder: (_, idx) {
-                          if (_currentSurah.id != 1 && idx == 0) {
+                          if (showTopBesmele && idx == 0) {
                             return Container(
                               margin: const EdgeInsets.only(bottom: 12),
                               padding: const EdgeInsets.symmetric(
@@ -1184,7 +1221,7 @@ class _NamazSureOkumaEkraniState extends State<NamazSureOkumaEkrani> {
                             );
                           }
 
-                          final v = _verses[_currentSurah.id != 1 ? idx - 1 : idx];
+                          final v = _verses[showTopBesmele ? idx - 1 : idx];
                           return Container(
                             margin: const EdgeInsets.only(bottom: 12),
                             padding: const EdgeInsets.all(16),
