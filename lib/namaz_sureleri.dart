@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'package:flutter/material.dart';
+import 'package:google_fonts/google_fonts.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'ayarlar.dart';
@@ -725,6 +726,22 @@ class _NamazSureOkumaEkraniState extends State<NamazSureOkumaEkrani> {
     _loadSurah(_currentSurah);
   }
 
+  TextStyle _getAnadoluArabicStyle(AppSettings s, {double? size, Color? color}) {
+    final sz = size ?? (s.arabicFontSize - 4).clamp(19.0, 26.0);
+    final c = color ?? s.textPrimary;
+    switch (s.arabicFont) {
+      case 'Scheherazade New':
+        return GoogleFonts.scheherazadeNew(fontSize: sz, height: 1.95, color: c);
+      case 'Noto Naskh Arabic':
+        return GoogleFonts.notoNaskhArabic(fontSize: sz, height: 1.95, color: c);
+      case 'Lateef':
+        return GoogleFonts.lateef(fontSize: sz + 2, height: 1.85, color: c);
+      default:
+        // Amiri (Klasik Osmanlı / Anadolu Nesih Hattı - yuvarlak cezim ve net hareke)
+        return GoogleFonts.amiri(fontSize: sz, height: 1.95, color: c);
+    }
+  }
+
   String _turkishLower(String input) =>
       input.replaceAll('İ', 'i').replaceAll('I', 'ı').toLowerCase();
 
@@ -736,10 +753,13 @@ class _NamazSureOkumaEkraniState extends State<NamazSureOkumaEkrani> {
 
   String _formatTurkishOkunus(String raw) {
     var t = raw
+        .replaceAll(r'$1', ' ')
         .replaceAll('ḳ', 'k')
         .replaceAll('Ḳ', 'K')
         .replaceAll('ṣ', 's')
         .replaceAll('Ṣ', 'S')
+        .replaceAll('ŝ', 's')
+        .replaceAll('Ŝ', 'S')
         .replaceAll('ḍ', 'd')
         .replaceAll('Ḍ', 'D')
         .replaceAll('ṭ', 't')
@@ -766,7 +786,10 @@ class _NamazSureOkumaEkraniState extends State<NamazSureOkumaEkrani> {
     t = _turkishLower(t).replaceAll(RegExp(r'\s+'), ' ').trim();
     if (t.isEmpty) return '';
 
-    t = t.replaceAll(RegExp(r"(^|\s)'"), r'$1');
+    t = t.replaceAllMapped(
+      RegExp(r"(^|\s)'"),
+      (m) => m.group(1) ?? '',
+    );
     t = t.replaceAll('-llâh', 'llâh');
     t = t.replaceAll('-llez', 'llez');
     t = t.replaceAll('-llet', 'llet');
@@ -832,7 +855,8 @@ class _NamazSureOkumaEkraniState extends State<NamazSureOkumaEkrani> {
     final prefs = await SharedPreferences.getInstance();
     await prefs.remove('namaz_sure_cache_v2_${surah.key}');
     await prefs.remove('namaz_sure_cache_v3_${surah.key}');
-    final cacheKey = 'namaz_sure_cache_v4_${surah.key}';
+    await prefs.remove('namaz_sure_cache_v4_${surah.key}');
+    final cacheKey = 'namaz_sure_cache_v5_${surah.key}';
     final cached = prefs.getString(cacheKey);
     if (cached != null) {
       final list = _decodeVerses(cached);
@@ -852,7 +876,7 @@ class _NamazSureOkumaEkraniState extends State<NamazSureOkumaEkrani> {
       try {
         final res = await http
             .get(Uri.parse(
-                'https://api.alquran.cloud/v1/surah/${surah.id}/editions/quran-uthmani,tr.transliteration,$mealEdition'))
+                'https://api.alquran.cloud/v1/surah/${surah.id}/editions/quran-simple,tr.transliteration,$mealEdition'))
             .timeout(const Duration(seconds: 20));
         if (res.statusCode == 200) {
           final List editions = jsonDecode(res.body)['data'] as List;
@@ -1030,7 +1054,6 @@ class _NamazSureOkumaEkraniState extends State<NamazSureOkumaEkrani> {
   @override
   Widget build(BuildContext context) {
     final s = widget.settings;
-    final arabicSize = (s.arabicFontSize - 4).clamp(19.0, 26.0);
     final currentIdx =
         namazSureleriListesi.indexWhere((e) => e.key == _currentSurah.key);
     final hasPrev = currentIdx > 0;
@@ -1150,12 +1173,11 @@ class _NamazSureOkumaEkraniState extends State<NamazSureOkumaEkrani> {
                                 ),
                               ),
                               child: Text(
-                                'بِسْمِ اللّٰهِ الرَّحْمٰنِ الرَّحِيمِ',
+                                'بِسْمِ اللَّهِ الرَّحْمَنِ الرَّحِيمِ',
                                 textAlign: TextAlign.center,
                                 textDirection: TextDirection.rtl,
-                                style: s.getArabicStyle(
-                                  size: arabicSize,
-                                  height: 1.9,
+                                style: _getAnadoluArabicStyle(
+                                  s,
                                   color: s.primaryColor,
                                 ),
                               ),
@@ -1199,10 +1221,7 @@ class _NamazSureOkumaEkraniState extends State<NamazSureOkumaEkrani> {
                                   v.arabic,
                                   textAlign: TextAlign.right,
                                   textDirection: TextDirection.rtl,
-                                  style: s.getArabicStyle(
-                                    size: arabicSize,
-                                    height: 1.95,
-                                  ),
+                                  style: _getAnadoluArabicStyle(s),
                                 ),
                                 if (_showOkunus && v.transcription.isNotEmpty) ...[
                                   const SizedBox(height: 10),
