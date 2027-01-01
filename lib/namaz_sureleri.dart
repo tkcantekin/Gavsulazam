@@ -725,6 +725,34 @@ class _NamazSureOkumaEkraniState extends State<NamazSureOkumaEkrani> {
     _loadSurah(_currentSurah);
   }
 
+  String _cleanTurkishOkunus(String raw) {
+    return raw
+        .replaceAll('ḳ', 'k')
+        .replaceAll('Ḳ', 'K')
+        .replaceAll('ṣ', 's')
+        .replaceAll('Ṣ', 'S')
+        .replaceAll('ḍ', 'd')
+        .replaceAll('Ḍ', 'D')
+        .replaceAll('ṭ', 't')
+        .replaceAll('Ṭ', 'T')
+        .replaceAll('ẓ', 'z')
+        .replaceAll('Ẓ', 'Z')
+        .replaceAll('ẕ', 'z')
+        .replaceAll('Ẕ', 'Z')
+        .replaceAll('ḫ', 'h')
+        .replaceAll('Ḫ', 'H')
+        .replaceAll('ḥ', 'h')
+        .replaceAll('Ḥ', 'H')
+        .replaceAll('ġ', 'ğ')
+        .replaceAll('Ġ', 'Ğ')
+        .replaceAll('s̱', 's')
+        .replaceAll('S̱', 'S')
+        .replaceAll('ʿ', '\'')
+        .replaceAll('ʾ', '\'')
+        .replaceAll(RegExp(r'[\u0323\u0331\u032E]'), '')
+        .trim();
+  }
+
   Future<void> _loadSurah(NamazSurahInfo surah) async {
     setState(() {
       _currentSurah = surah;
@@ -743,7 +771,8 @@ class _NamazSureOkumaEkraniState extends State<NamazSureOkumaEkrani> {
     }
 
     final prefs = await SharedPreferences.getInstance();
-    final cacheKey = 'namaz_sure_cache_v2_${surah.key}';
+    await prefs.remove('namaz_sure_cache_v2_${surah.key}');
+    final cacheKey = 'namaz_sure_cache_v3_${surah.key}';
     final cached = prefs.getString(cacheKey);
     if (cached != null) {
       final list = _decodeVerses(cached);
@@ -759,50 +788,40 @@ class _NamazSureOkumaEkraniState extends State<NamazSureOkumaEkrani> {
     }
 
     List<NamazVerse> fetched = [];
-    try {
-      final res = await http
-          .get(Uri.parse('https://api.acikkuran.com/surah/${surah.id}'))
-          .timeout(const Duration(seconds: 20));
-      if (res.statusCode == 200) {
-        final data = jsonDecode(res.body)['data'];
-        final List rawVerses = data['verses'] as List;
-        fetched = rawVerses.map((v) {
-          final trObj = v['translation'];
-          final mealText = trObj is Map ? (trObj['text'] ?? '').toString() : '';
-          return NamazVerse(
-            number: (v['verse_number'] as int?) ?? 1,
-            arabic: (v['verse'] ?? '').toString().trim(),
-            transcription: (v['transcription'] ?? '').toString().trim(),
-            meal: mealText.replaceAll(RegExp(r'\[\d+\]'), '').trim(),
-          );
-        }).toList();
-      }
-    } catch (_) {}
-
-    if (fetched.isEmpty) {
+    for (final mealEdition in ['tr.vakfi', 'tr.yazir']) {
       try {
         final res = await http
             .get(Uri.parse(
-                'https://api.alquran.cloud/v1/surah/${surah.id}/editions/quran-uthmani,tr.diyanet'))
+                'https://api.alquran.cloud/v1/surah/${surah.id}/editions/quran-uthmani,tr.transliteration,$mealEdition'))
             .timeout(const Duration(seconds: 20));
         if (res.statusCode == 200) {
           final List editions = jsonDecode(res.body)['data'] as List;
-          if (editions.length >= 2) {
+          if (editions.length >= 3) {
             final List arAyahs = editions[0]['ayahs'] as List;
-            final List trAyahs = editions[1]['ayahs'] as List;
+            final List okAyahs = editions[1]['ayahs'] as List;
+            final List trAyahs = editions[2]['ayahs'] as List;
             for (int i = 0; i < arAyahs.length; i++) {
               final ar = arAyahs[i];
+              final ok = i < okAyahs.length ? okAyahs[i] : null;
               final tr = i < trAyahs.length ? trAyahs[i] : null;
               fetched.add(NamazVerse(
                 number: (ar['numberInSurah'] as int?) ?? (i + 1),
                 arabic: (ar['text'] ?? '').toString().trim(),
-                transcription: '',
-                meal: tr != null ? (tr['text'] ?? '').toString().trim() : '',
+                transcription: ok != null
+                    ? _cleanTurkishOkunus((ok['text'] ?? '').toString())
+                    : '',
+                meal: tr != null
+                    ? (tr['text'] ?? '')
+                        .toString()
+                        .replaceAll(RegExp(r'\[\d+\]'), '')
+                        .trim()
+                    : '',
               ));
             }
           }
         }
       } catch (_) {}
+      if (fetched.isNotEmpty) break;
     }
 
     if (fetched.isNotEmpty &&
