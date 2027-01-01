@@ -1044,7 +1044,7 @@ class _HomeScreenState extends State<HomeScreen> {
       onTap: onTap,
       borderRadius: BorderRadius.circular(14),
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12),
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
         decoration: BoxDecoration(
           color: s.cardColor,
           borderRadius: BorderRadius.circular(14),
@@ -1053,15 +1053,8 @@ class _HomeScreenState extends State<HomeScreen> {
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Container(
-              padding: const EdgeInsets.all(10),
-              decoration: BoxDecoration(
-                color: s.primaryColor.withValues(alpha: 0.1),
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: s.buildMenuIcon(menuKey, color: s.primaryColor, size: 24),
-            ),
-            const SizedBox(height: 8),
+            s.buildMenuIcon(menuKey, color: s.primaryColor, size: 36),
+            const SizedBox(height: 6),
             Text(
               s.getMenuTitle(menuKey),
               textAlign: TextAlign.center,
