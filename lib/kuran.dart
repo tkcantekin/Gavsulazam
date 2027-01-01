@@ -178,6 +178,34 @@ class _KuranScreenState extends State<KuranScreen> {
   Color get _accentColor =>
       _zemin == 'bordo' ? const Color(0xFF7D2933) : const Color(0xFF1B4D3E);
 
+  /// Bilgisayar hatlı, kolay okunur standart Naskh stili
+  TextStyle _bilgisayarHatStyle({
+    required double size,
+    double height = 2.15,
+    Color? color,
+    Color? backgroundColor,
+  }) {
+    return _s
+        .getArabicStyle(
+          size: size,
+          height: height,
+          color: color ?? _textColor,
+          backgroundColor: backgroundColor,
+        )
+        .copyWith(
+          fontFamily: 'Noto Naskh Arabic',
+          fontFamilyFallback: const [
+            'Lateef',
+            'Scheherazade New',
+            'Geeza Pro',
+            'Arial',
+            'sans-serif',
+          ],
+          wordSpacing: 2.5,
+          letterSpacing: 0.0,
+        );
+  }
+
   CuzBilgi _cuzForPage(int page) {
     CuzBilgi res = kuranCuzleri.first;
     for (final c in kuranCuzleri) {
@@ -201,6 +229,21 @@ class _KuranScreenState extends State<KuranScreen> {
     return 'Sûre $surahNo';
   }
 
+  String _stripLeadingBasmala(String text) {
+    const basmalalar = [
+      'بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ',
+      'بِسْمِ اللّٰهِ الرَّحْمٰنِ الرَّحِيمِ',
+      'بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ',
+      'بِسْمِ اللَّهِ الرَّحْمَـٰنِ الرَّحِيمِ',
+    ];
+    for (final b in basmalalar) {
+      if (text.startsWith(b)) {
+        return text.substring(b.length).trim();
+      }
+    }
+    return text;
+  }
+
   Future<List<_KuranAyet>> _fetchPage(int page) async {
     if (_pageCache.containsKey(page)) return _pageCache[page]!;
     if (_loadingPages.contains(page)) return [];
@@ -208,17 +251,18 @@ class _KuranScreenState extends State<KuranScreen> {
 
     try {
       final prefs = await SharedPreferences.getInstance();
-      String? arRaw = prefs.getString('kuran_ar_p$page');
+      // Bilgisayar hatlı (quran-simple) için yeni önbellek anahtarı
+      String? arRaw = prefs.getString('kuran_ar_simple_p$page');
       String? trRaw = prefs.getString('kuran_tr_p$page');
 
       if (arRaw == null) {
         final res = await http
             .get(Uri.parse(
-                'https://api.alquran.cloud/v1/page/$page/quran-uthmani'))
+                'https://api.alquran.cloud/v1/page/$page/quran-simple'))
             .timeout(const Duration(seconds: 12));
         if (res.statusCode == 200) {
           arRaw = res.body;
-          await prefs.setString('kuran_ar_p$page', arRaw);
+          await prefs.setString('kuran_ar_simple_p$page', arRaw);
         }
       }
 
@@ -247,13 +291,7 @@ class _KuranScreenState extends State<KuranScreen> {
           final noInSurah = (a['numberInSurah'] as int?) ?? 1;
 
           if (noInSurah == 1 && sNo != 1 && sNo != 9) {
-            const bsm1 = 'بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ';
-            const bsm2 = 'بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ';
-            if (text.startsWith(bsm1)) {
-              text = text.substring(bsm1.length).trim();
-            } else if (text.startsWith(bsm2)) {
-              text = text.substring(bsm2.length).trim();
-            }
+            text = _stripLeadingBasmala(text);
           }
 
           final sajdaVal = a['sajda'];
@@ -609,7 +647,7 @@ class _KuranScreenState extends State<KuranScreen> {
             ),
             Text(
               s.arapca,
-              style: _s.getArabicStyle(
+              style: _bilgisayarHatStyle(
                 size: 19,
                 height: 1.3,
                 color: isCurrent ? _accentColor : _textColor,
@@ -1215,7 +1253,11 @@ class _KuranScreenState extends State<KuranScreen> {
               a.arabic,
               textAlign: TextAlign.right,
               textDirection: TextDirection.rtl,
-              style: _s.getArabicStyle(size: 24, color: _textColor),
+              style: _bilgisayarHatStyle(
+                size: 24,
+                height: 2.0,
+                color: _textColor,
+              ),
             ),
             if (a.turkish.isNotEmpty) ...[
               const SizedBox(height: 12),
@@ -1253,18 +1295,18 @@ class _KuranScreenState extends State<KuranScreen> {
 
     for (final a in ayahs) {
       final isHighlighted = _playingAyahGlobalNo == a.globalNo;
-      if (a.noInSurah == 1 && a.surahNo != 1) {
+      if (a.noInSurah == 1) {
         spans.add(
           WidgetSpan(
             alignment: PlaceholderAlignment.middle,
             child: Container(
               width: double.infinity,
-              margin: const EdgeInsets.symmetric(vertical: 12),
+              margin: const EdgeInsets.symmetric(vertical: 10),
               padding: const EdgeInsets.symmetric(vertical: 9, horizontal: 12),
               decoration: BoxDecoration(
-                color: _cardColor.withValues(alpha: 0.7),
+                color: _cardColor.withValues(alpha: 0.75),
                 borderRadius: BorderRadius.circular(10),
-                border: Border.all(color: _borderColor),
+                border: Border.all(color: _accentColor.withValues(alpha: 0.35)),
               ),
               child: Column(
                 children: [
@@ -1276,14 +1318,14 @@ class _KuranScreenState extends State<KuranScreen> {
                       color: _accentColor,
                     ),
                   ),
-                  if (a.surahNo != 9) ...[
-                    const SizedBox(height: 2),
+                  if (a.surahNo != 1 && a.surahNo != 9) ...[
+                    const SizedBox(height: 4),
                     Text(
-                      'بِسْمِ اللّٰهِ الرَّحْمٰنِ الرَّحِيمِ',
+                      'بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ',
                       textDirection: TextDirection.rtl,
-                      style: _s.getArabicStyle(
-                        size: (_arabicSize - 4).clamp(18, 28),
-                        height: 1.5,
+                      style: _bilgisayarHatStyle(
+                        size: (_arabicSize - 3).clamp(18, 28),
+                        height: 1.6,
                         color: _textColor,
                       ),
                     ),
@@ -1300,9 +1342,9 @@ class _KuranScreenState extends State<KuranScreen> {
           text: '${a.arabic} ',
           recognizer: TapGestureRecognizer()
             ..onTap = () => _showAyahMealDialog(a),
-          style: _s.getArabicStyle(
+          style: _bilgisayarHatStyle(
             size: _arabicSize,
-            height: 2.12,
+            height: 2.18,
             color: _textColor,
             backgroundColor: isHighlighted
                 ? _accentColor.withValues(alpha: 0.14)
@@ -1316,21 +1358,26 @@ class _KuranScreenState extends State<KuranScreen> {
           child: GestureDetector(
             onTap: () => _showAyahMealDialog(a),
             child: Container(
-              margin: const EdgeInsets.symmetric(horizontal: 3),
-              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+              margin: const EdgeInsets.symmetric(horizontal: 4),
+              constraints: const BoxConstraints(minWidth: 26, minHeight: 26),
+              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
               decoration: BoxDecoration(
-                color: isHighlighted ? _accentColor : Colors.transparent,
-                borderRadius: BorderRadius.circular(10),
+                color: isHighlighted
+                    ? _accentColor
+                    : _cardColor.withValues(alpha: 0.55),
+                shape: BoxShape.circle,
                 border: Border.all(
                   color: isHighlighted
                       ? _accentColor
-                      : _accentColor.withValues(alpha: 0.45),
+                      : _accentColor.withValues(alpha: 0.55),
+                  width: 1.2,
                 ),
               ),
               child: Text(
                 _toArabicDigits(a.noInSurah),
+                textAlign: TextAlign.center,
                 style: _s.getLatinStyle(
-                  size: 11,
+                  size: 11.5,
                   weight: FontWeight.w700,
                   color: isHighlighted ? Colors.white : _accentColor,
                 ),
@@ -1343,35 +1390,54 @@ class _KuranScreenState extends State<KuranScreen> {
     }
 
     return SingleChildScrollView(
-      padding: const EdgeInsets.fromLTRB(20, 10, 20, 26),
-      child: Column(
-        children: [
-          if (_secdeIkaz && hasSajda)
-            Container(
-              margin: const EdgeInsets.only(bottom: 12),
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-              decoration: BoxDecoration(
-                color: _accentColor.withValues(alpha: 0.1),
-                borderRadius: BorderRadius.circular(16),
-                border: Border.all(color: _accentColor.withValues(alpha: 0.25)),
-              ),
-              child: Text(
-                'Secde âyeti',
-                style: _s.getLatinStyle(
-                  size: 12,
-                  weight: FontWeight.w700,
-                  color: _accentColor,
+      padding: const EdgeInsets.fromLTRB(12, 10, 12, 22),
+      child: Container(
+        padding: const EdgeInsets.all(3),
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(
+            color: _accentColor.withValues(alpha: 0.30),
+            width: 1.3,
+          ),
+        ),
+        child: Container(
+          padding: const EdgeInsets.fromLTRB(14, 14, 14, 18),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(11),
+            border: Border.all(color: _borderColor, width: 1),
+          ),
+          child: Column(
+            children: [
+              if (_secdeIkaz && hasSajda)
+                Container(
+                  margin: const EdgeInsets.only(bottom: 12),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                  decoration: BoxDecoration(
+                    color: _accentColor.withValues(alpha: 0.1),
+                    borderRadius: BorderRadius.circular(16),
+                    border:
+                        Border.all(color: _accentColor.withValues(alpha: 0.25)),
+                  ),
+                  child: Text(
+                    'Secde âyeti',
+                    style: _s.getLatinStyle(
+                      size: 12,
+                      weight: FontWeight.w700,
+                      color: _accentColor,
+                    ),
+                  ),
+                ),
+              Directionality(
+                textDirection: TextDirection.rtl,
+                child: Text.rich(
+                  TextSpan(children: spans),
+                  textAlign: TextAlign.justify,
                 ),
               ),
-            ),
-          Directionality(
-            textDirection: TextDirection.rtl,
-            child: Text.rich(
-              TextSpan(children: spans),
-              textAlign: TextAlign.justify,
-            ),
+            ],
           ),
-        ],
+        ),
       ),
     );
   }
@@ -1428,9 +1494,9 @@ class _KuranScreenState extends State<KuranScreen> {
                 a.arabic,
                 textAlign: TextAlign.right,
                 textDirection: TextDirection.rtl,
-                style: _s.getArabicStyle(
+                style: _bilgisayarHatStyle(
                   size: _arabicSize,
-                  height: 1.95,
+                  height: 2.0,
                   color: _textColor,
                 ),
               ),
@@ -1705,4 +1771,3 @@ class _KuranScreenState extends State<KuranScreen> {
     );
   }
 }
-// KURAN DOSYASI SONU
