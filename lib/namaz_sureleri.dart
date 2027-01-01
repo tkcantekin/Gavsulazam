@@ -89,6 +89,11 @@ class NamazSureleriStorage {
   static const String _lastTsKey = 'namaz_sure_last_ts_v2';
   static const String _bookmarksKey = 'namaz_sure_bookmarks_v2';
   static const String _tagsKey = 'namaz_sure_tags_v2';
+  static const String _cachePrefix = 'namaz_sure_cache_v7_';
+
+  static final ValueNotifier<int> cachedCountNotifier = ValueNotifier<int>(0);
+  static final ValueNotifier<bool> syncingNotifier = ValueNotifier<bool>(false);
+  static bool _isSyncing = false;
 
   static NamazSurahInfo findByKey(String key) {
     return namazSureleriListesi.firstWhere(
@@ -167,6 +172,255 @@ class NamazSureleriStorage {
     }
     await prefs.setString(_tagsKey, jsonEncode(all));
   }
+
+  static String stripLeadingBesmele(String arabic, int surahId, int verseNum) {
+    var out = arabic.trim().replaceAll('\uFEFF', '');
+    if (surahId == 1 || verseNum != 1) return out;
+    final plain = out
+        .replaceAll(RegExp(r'[\u064B-\u065F\u0670\u06D6-\u06ED]'), '')
+        .replaceAll(RegExp(r'\s+'), ' ')
+        .trim();
+    if (plain.startsWith('بسم الله الرحمن الرحيم') ||
+        plain.startsWith('بسم ٱلله ٱلرحمن ٱلرحيم')) {
+      out = out.replaceFirst(RegExp(r'^\s*\S+\s+\S+\s+\S+\s+\S+\s*'), '').trim();
+    }
+    return out;
+  }
+
+  static String _turkishLower(String input) =>
+      input.replaceAll('İ', 'i').replaceAll('I', 'ı').toLowerCase();
+
+  static String _turkishUpperChar(String ch) {
+    if (ch == 'i') return 'İ';
+    if (ch == 'ı') return 'I';
+    return ch.toUpperCase();
+  }
+
+  static String formatTurkishOkunus(String raw) {
+    var t = raw
+        .replaceAll(r'$1', ' ')
+        .replaceAll('ḳ', 'k')
+        .replaceAll('Ḳ', 'K')
+        .replaceAll('ṣ', 's')
+        .replaceAll('Ṣ', 'S')
+        .replaceAll('ŝ', 's')
+        .replaceAll('Ŝ', 'S')
+        .replaceAll('ḍ', 'd')
+        .replaceAll('Ḍ', 'D')
+        .replaceAll('ṭ', 't')
+        .replaceAll('Ṭ', 'T')
+        .replaceAll('ẓ', 'z')
+        .replaceAll('Ẓ', 'Z')
+        .replaceAll('ẕ', 'z')
+        .replaceAll('Ẕ', 'Z')
+        .replaceAll('ḫ', 'h')
+        .replaceAll('Ḫ', 'H')
+        .replaceAll('ḥ', 'h')
+        .replaceAll('Ḥ', 'H')
+        .replaceAll('ġ', 'ğ')
+        .replaceAll('Ġ', 'Ğ')
+        .replaceAll('s̱', 's')
+        .replaceAll('S̱', 'S')
+        .replaceAll('ʿ', '\'')
+        .replaceAll('ʾ', '\'')
+        .replaceAll('`', '\'')
+        .replaceAll('’', '\'')
+        .replaceAll('‘', '\'')
+        .replaceAll(RegExp(r'[\u0323\u0331\u032E]'), '');
+
+    t = _turkishLower(t).replaceAll(RegExp(r'\s+'), ' ').trim();
+    if (t.isEmpty) return '';
+
+    t = t.replaceAllMapped(
+      RegExp(r"(^|\s)'"),
+      (m) => m.group(1) ?? '',
+    );
+    t = t.replaceAll('-llâh', 'llâh');
+    t = t.replaceAll('-llez', 'llez');
+    t = t.replaceAll('-llet', 'llet');
+    t = t.replaceAllMapped(
+      RegExp(r"-l[-']?([a-zâîûğşçöüı])"),
+      (m) => "'l-${m.group(1)}",
+    );
+    t = t.replaceAllMapped(
+      RegExp(r'(^|\s)el(melik|hamd|kuddûs|azîz|hakîm|kebîr|kâri|tebb|mülk|kâfir)'),
+      (m) => '${m.group(1)}el-${m.group(2)}',
+    );
+    t = t.replaceAllMapped(
+      RegExp(r'-([rnsztşd])\1-?([a-zâîûğşçöüı])'),
+      (m) => "'${m.group(1)}-${m.group(1)}${m.group(2)}",
+    );
+
+    final buf = StringBuffer();
+    bool capNext = true;
+    bool afterApostropheInWord = false;
+
+    for (int i = 0; i < t.length; i++) {
+      final ch = t[i];
+      if (ch == ' ' || ch == '-') {
+        buf.write(ch);
+        capNext = true;
+        afterApostropheInWord = false;
+      } else if (ch == '\'') {
+        buf.write(ch);
+        if (!capNext) {
+          afterApostropheInWord = true;
+        }
+      } else {
+        if (capNext && !afterApostropheInWord) {
+          buf.write(_turkishUpperChar(ch));
+          capNext = false;
+        } else {
+          buf.write(ch);
+          capNext = false;
+        }
+        afterApostropheInWord = false;
+      }
+    }
+    return buf.toString();
+  }
+
+  static List<NamazVerse> decodeVerses(String raw, int surahId) {
+    try {
+      final List list = jsonDecode(raw) as List;
+      final out = list.map((e) {
+        final num = (e['n'] as int?) ?? 1;
+        return NamazVerse(
+          number: num,
+          arabic: stripLeadingBesmele((e['a'] ?? '').toString(), surahId, num),
+          transcription: formatTurkishOkunus((e['t'] ?? '').toString()),
+          meal: (e['m'] ?? '').toString(),
+        );
+      }).toList();
+      out.sort((a, b) => a.number.compareTo(b.number));
+      return out;
+    } catch (_) {
+      return [];
+    }
+  }
+
+  static Future<int> refreshCachedCount() async {
+    final prefs = await SharedPreferences.getInstance();
+    int count = 0;
+    for (final s in namazSureleriListesi) {
+      if (prefs.containsKey('$_cachePrefix${s.key}')) count++;
+    }
+    cachedCountNotifier.value = count;
+    return count;
+  }
+
+  static Future<List<NamazVerse>> fetchAndCacheSurah(
+    NamazSurahInfo surah, {
+    bool forceRefresh = false,
+  }) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.remove('namaz_sure_cache_v2_${surah.key}');
+    await prefs.remove('namaz_sure_cache_v3_${surah.key}');
+    await prefs.remove('namaz_sure_cache_v4_${surah.key}');
+    await prefs.remove('namaz_sure_cache_v5_${surah.key}');
+    await prefs.remove('namaz_sure_cache_v6_${surah.key}');
+
+    final cacheKey = '$_cachePrefix${surah.key}';
+    if (!forceRefresh) {
+      final cached = prefs.getString(cacheKey);
+      if (cached != null) {
+        final list = decodeVerses(cached, surah.id);
+        if (list.isNotEmpty) return list;
+      }
+    }
+
+    List<NamazVerse> fetched = [];
+    for (final mealEdition in ['tr.vakfi', 'tr.yazir']) {
+      try {
+        final res = await http
+            .get(Uri.parse(
+                'https://api.alquran.cloud/v1/surah/${surah.id}/editions/quran-simple,tr.transliteration,$mealEdition'))
+            .timeout(const Duration(seconds: 20));
+        if (res.statusCode == 200) {
+          final List editions = jsonDecode(res.body)['data'] as List;
+          if (editions.length >= 3) {
+            final List arAyahs = editions[0]['ayahs'] as List;
+            final List okAyahs = editions[1]['ayahs'] as List;
+            final List trAyahs = editions[2]['ayahs'] as List;
+            for (int i = 0; i < arAyahs.length; i++) {
+              final ar = arAyahs[i];
+              final ok = i < okAyahs.length ? okAyahs[i] : null;
+              final tr = i < trAyahs.length ? trAyahs[i] : null;
+              final num = (ar['numberInSurah'] as int?) ?? (i + 1);
+              fetched.add(NamazVerse(
+                number: num,
+                arabic: stripLeadingBesmele(
+                    (ar['text'] ?? '').toString(), surah.id, num),
+                transcription: ok != null
+                    ? formatTurkishOkunus((ok['text'] ?? '').toString())
+                    : '',
+                meal: tr != null
+                    ? (tr['text'] ?? '')
+                        .toString()
+                        .replaceAll(RegExp(r'\[\d+\]'), '')
+                        .trim()
+                    : '',
+              ));
+            }
+          }
+        }
+      } catch (_) {}
+      if (fetched.isNotEmpty) break;
+    }
+
+    if (fetched.isNotEmpty) {
+      fetched.sort((a, b) => a.number.compareTo(b.number));
+      if (surah.startAyet != null && surah.endAyet != null) {
+        fetched = fetched
+            .where((v) =>
+                v.number >= surah.startAyet! && v.number <= surah.endAyet!)
+            .toList();
+      }
+      final encoded = jsonEncode(fetched
+          .map((e) => {
+                'n': e.number,
+                'a': e.arabic,
+                't': e.transcription,
+                'm': e.meal,
+              })
+          .toList());
+      await prefs.setString(cacheKey, encoded);
+      await refreshCachedCount();
+    }
+    return fetched;
+  }
+
+  static Future<bool> syncAllOffline({bool force = false}) async {
+    if (_isSyncing) return false;
+    _isSyncing = true;
+    syncingNotifier.value = true;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final missing = <NamazSurahInfo>[];
+      for (final s in namazSureleriListesi) {
+        if (force || !prefs.containsKey('$_cachePrefix${s.key}')) {
+          missing.add(s);
+        }
+      }
+      await refreshCachedCount();
+      if (missing.isEmpty) return true;
+
+      for (int i = 0; i < missing.length; i += 4) {
+        final batch = missing.sublist(
+          i,
+          (i + 4 > missing.length) ? missing.length : i + 4,
+        );
+        await Future.wait(
+          batch.map((s) => fetchAndCacheSurah(s, forceRefresh: force)),
+        );
+      }
+      final finalCount = await refreshCachedCount();
+      return finalCount == namazSureleriListesi.length;
+    } finally {
+      _isSyncing = false;
+      syncingNotifier.value = false;
+    }
+  }
 }
 
 class NamazSureleriEkrani extends StatefulWidget {
@@ -203,6 +457,7 @@ class _NamazSureleriEkraniState extends State<NamazSureleriEkrani>
       initialIndex: widget.initialTab.clamp(0, 2),
     );
     _reloadMeta();
+    NamazSureleriStorage.syncAllOffline();
   }
 
   @override
@@ -216,6 +471,7 @@ class _NamazSureleriEkraniState extends State<NamazSureleriEkrani>
     final last = await NamazSureleriStorage.getLastSurah();
     final bms = await NamazSureleriStorage.getBookmarks();
     final tags = await NamazSureleriStorage.getAllTags();
+    await NamazSureleriStorage.refreshCachedCount();
     if (mounted) {
       setState(() {
         _lastSurah = last.surah;
@@ -338,6 +594,7 @@ class _NamazSureleriEkraniState extends State<NamazSureleriEkrani>
   @override
   Widget build(BuildContext context) {
     final s = widget.settings;
+    final total = namazSureleriListesi.length;
 
     return Scaffold(
       backgroundColor: s.backgroundColor,
@@ -353,6 +610,68 @@ class _NamazSureleriEkraniState extends State<NamazSureleriEkrani>
             color: Colors.white,
           ),
         ),
+        actions: [
+          ValueListenableBuilder<bool>(
+            valueListenable: NamazSureleriStorage.syncingNotifier,
+            builder: (_, isSyncing, __) {
+              return ValueListenableBuilder<int>(
+                valueListenable: NamazSureleriStorage.cachedCountNotifier,
+                builder: (_, cachedCount, __) {
+                  final allDone = cachedCount >= total;
+                  if (isSyncing) {
+                    return Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 14),
+                      child: Row(
+                        children: [
+                          Text(
+                            '$cachedCount/$total',
+                            style: s.getLatinStyle(
+                                size: 12,
+                                weight: FontWeight.w700,
+                                color: Colors.white),
+                          ),
+                          const SizedBox(width: 8),
+                          const SizedBox(
+                            width: 18,
+                            height: 18,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              color: Colors.white,
+                            ),
+                          ),
+                        ],
+                      ),
+                    );
+                  }
+                  return IconButton(
+                    tooltip: allDone
+                        ? 'Çevrimdışı Kullanıma Hazır ($cachedCount/$total)'
+                        : 'Tümünü Çevrimdışı İndir ($cachedCount/$total)',
+                    icon: Icon(
+                      allDone
+                          ? Icons.offline_pin_rounded
+                          : Icons.cloud_download_outlined,
+                      color: allDone ? s.secondaryColor : Colors.white,
+                    ),
+                    onPressed: () async {
+                      final ok = await NamazSureleriStorage.syncAllOffline(
+                          force: allDone);
+                      if (context.mounted) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(
+                            content: Text(ok
+                                ? 'Tüm sûreler ($total/$total) çevrimdışı kullanım için kaydedildi.'
+                                : 'İnternet bağlantısı kurulunca otomatik indirilecektir.'),
+                          ),
+                        );
+                      }
+                    },
+                  );
+                },
+              );
+            },
+          ),
+        ],
         bottom: TabBar(
           controller: _tabCtrl,
           indicatorColor: s.secondaryColor,
@@ -367,12 +686,28 @@ class _NamazSureleriEkraniState extends State<NamazSureleriEkrani>
           ],
         ),
       ),
-      body: TabBarView(
-        controller: _tabCtrl,
+      body: Column(
         children: [
-          _buildFihristTab(s),
-          _buildOkumalarimTab(s),
-          _buildEtiketlerimTab(s),
+          ValueListenableBuilder<bool>(
+            valueListenable: NamazSureleriStorage.syncingNotifier,
+            builder: (_, isSyncing, __) {
+              if (!isSyncing) return const SizedBox.shrink();
+              return LinearProgressIndicator(
+                color: s.secondaryColor,
+                backgroundColor: s.primaryColor.withValues(alpha: 0.15),
+              );
+            },
+          ),
+          Expanded(
+            child: TabBarView(
+              controller: _tabCtrl,
+              children: [
+                _buildFihristTab(s),
+                _buildOkumalarimTab(s),
+                _buildEtiketlerimTab(s),
+              ],
+            ),
+          ),
         ],
       ),
     );
@@ -749,113 +1084,6 @@ class _NamazSureOkumaEkraniState extends State<NamazSureOkumaEkrani> {
     }
   }
 
-  String _stripLeadingBesmele(String arabic, int surahId, int verseNum) {
-    var out = arabic.trim().replaceAll('\uFEFF', '');
-    if (surahId == 1 || verseNum != 1) return out;
-    final plain = out
-        .replaceAll(RegExp(r'[\u064B-\u065F\u0670\u06D6-\u06ED]'), '')
-        .replaceAll(RegExp(r'\s+'), ' ')
-        .trim();
-    if (plain.startsWith('بسم الله الرحمن الرحيم') ||
-        plain.startsWith('بسم ٱلله ٱلرحمن ٱلرحيم')) {
-      out = out.replaceFirst(RegExp(r'^\s*\S+\s+\S+\s+\S+\s+\S+\s*'), '').trim();
-    }
-    return out;
-  }
-
-  String _turkishLower(String input) =>
-      input.replaceAll('İ', 'i').replaceAll('I', 'ı').toLowerCase();
-
-  String _turkishUpperChar(String ch) {
-    if (ch == 'i') return 'İ';
-    if (ch == 'ı') return 'I';
-    return ch.toUpperCase();
-  }
-
-  String _formatTurkishOkunus(String raw) {
-    var t = raw
-        .replaceAll(r'$1', ' ')
-        .replaceAll('ḳ', 'k')
-        .replaceAll('Ḳ', 'K')
-        .replaceAll('ṣ', 's')
-        .replaceAll('Ṣ', 'S')
-        .replaceAll('ŝ', 's')
-        .replaceAll('Ŝ', 'S')
-        .replaceAll('ḍ', 'd')
-        .replaceAll('Ḍ', 'D')
-        .replaceAll('ṭ', 't')
-        .replaceAll('Ṭ', 'T')
-        .replaceAll('ẓ', 'z')
-        .replaceAll('Ẓ', 'Z')
-        .replaceAll('ẕ', 'z')
-        .replaceAll('Ẕ', 'Z')
-        .replaceAll('ḫ', 'h')
-        .replaceAll('Ḫ', 'H')
-        .replaceAll('ḥ', 'h')
-        .replaceAll('Ḥ', 'H')
-        .replaceAll('ġ', 'ğ')
-        .replaceAll('Ġ', 'Ğ')
-        .replaceAll('s̱', 's')
-        .replaceAll('S̱', 'S')
-        .replaceAll('ʿ', '\'')
-        .replaceAll('ʾ', '\'')
-        .replaceAll('`', '\'')
-        .replaceAll('’', '\'')
-        .replaceAll('‘', '\'')
-        .replaceAll(RegExp(r'[\u0323\u0331\u032E]'), '');
-
-    t = _turkishLower(t).replaceAll(RegExp(r'\s+'), ' ').trim();
-    if (t.isEmpty) return '';
-
-    t = t.replaceAllMapped(
-      RegExp(r"(^|\s)'"),
-      (m) => m.group(1) ?? '',
-    );
-    t = t.replaceAll('-llâh', 'llâh');
-    t = t.replaceAll('-llez', 'llez');
-    t = t.replaceAll('-llet', 'llet');
-    t = t.replaceAllMapped(
-      RegExp(r"-l[-']?([a-zâîûğşçöüı])"),
-      (m) => "'l-${m.group(1)}",
-    );
-    t = t.replaceAllMapped(
-      RegExp(r'(^|\s)el(melik|hamd|kuddûs|azîz|hakîm|kebîr|kâri|tebb|mülk|kâfir)'),
-      (m) => '${m.group(1)}el-${m.group(2)}',
-    );
-    t = t.replaceAllMapped(
-      RegExp(r'-([rnsztşd])\1-?([a-zâîûğşçöüı])'),
-      (m) => "'${m.group(1)}-${m.group(1)}${m.group(2)}",
-    );
-
-    final buf = StringBuffer();
-    bool capNext = true;
-    bool afterApostropheInWord = false;
-
-    for (int i = 0; i < t.length; i++) {
-      final ch = t[i];
-      if (ch == ' ' || ch == '-') {
-        buf.write(ch);
-        capNext = true;
-        afterApostropheInWord = false;
-      } else if (ch == '\'') {
-        buf.write(ch);
-        if (!capNext) {
-          afterApostropheInWord = true;
-        }
-      } else {
-        if (capNext && !afterApostropheInWord) {
-          buf.write(_turkishUpperChar(ch));
-          capNext = false;
-        } else {
-          buf.write(ch);
-          capNext = false;
-        }
-        afterApostropheInWord = false;
-      }
-    }
-    return buf.toString();
-  }
-
   Future<void> _loadSurah(NamazSurahInfo surah) async {
     setState(() {
       _currentSurah = surah;
@@ -873,116 +1101,13 @@ class _NamazSureOkumaEkraniState extends State<NamazSureOkumaEkrani> {
       });
     }
 
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.remove('namaz_sure_cache_v2_${surah.key}');
-    await prefs.remove('namaz_sure_cache_v3_${surah.key}');
-    await prefs.remove('namaz_sure_cache_v4_${surah.key}');
-    await prefs.remove('namaz_sure_cache_v5_${surah.key}');
-    await prefs.remove('namaz_sure_cache_v6_${surah.key}');
-    final cacheKey = 'namaz_sure_cache_v7_${surah.key}';
-    final cached = prefs.getString(cacheKey);
-    if (cached != null) {
-      final list = _decodeVerses(cached, surah.id);
-      if (list.isNotEmpty) {
-        if (mounted) {
-          setState(() {
-            _verses = list;
-            _loading = false;
-          });
-        }
-        return;
-      }
-    }
-
-    List<NamazVerse> fetched = [];
-    for (final mealEdition in ['tr.vakfi', 'tr.yazir']) {
-      try {
-        final res = await http
-            .get(Uri.parse(
-                'https://api.alquran.cloud/v1/surah/${surah.id}/editions/quran-simple,tr.transliteration,$mealEdition'))
-            .timeout(const Duration(seconds: 20));
-        if (res.statusCode == 200) {
-          final List editions = jsonDecode(res.body)['data'] as List;
-          if (editions.length >= 3) {
-            final List arAyahs = editions[0]['ayahs'] as List;
-            final List okAyahs = editions[1]['ayahs'] as List;
-            final List trAyahs = editions[2]['ayahs'] as List;
-            for (int i = 0; i < arAyahs.length; i++) {
-              final ar = arAyahs[i];
-              final ok = i < okAyahs.length ? okAyahs[i] : null;
-              final tr = i < trAyahs.length ? trAyahs[i] : null;
-              final num = (ar['numberInSurah'] as int?) ?? (i + 1);
-              fetched.add(NamazVerse(
-                number: num,
-                arabic: _stripLeadingBesmele(
-                    (ar['text'] ?? '').toString(), surah.id, num),
-                transcription: ok != null
-                    ? _formatTurkishOkunus((ok['text'] ?? '').toString())
-                    : '',
-                meal: tr != null
-                    ? (tr['text'] ?? '')
-                        .toString()
-                        .replaceAll(RegExp(r'\[\d+\]'), '')
-                        .trim()
-                    : '',
-              ));
-            }
-          }
-        }
-      } catch (_) {}
-      if (fetched.isNotEmpty) break;
-    }
-
-    if (fetched.isNotEmpty) {
-      fetched.sort((a, b) => a.number.compareTo(b.number));
-      if (surah.startAyet != null && surah.endAyet != null) {
-        fetched = fetched
-            .where((v) =>
-                v.number >= surah.startAyet! && v.number <= surah.endAyet!)
-            .toList();
-      }
-    }
-
-    if (fetched.isNotEmpty) {
-      final encoded = jsonEncode(fetched
-          .map((e) => {
-                'n': e.number,
-                'a': e.arabic,
-                't': e.transcription,
-                'm': e.meal,
-              })
-          .toList());
-      await prefs.setString(cacheKey, encoded);
-      if (mounted) {
-        setState(() {
-          _verses = fetched;
-          _loading = false;
-        });
-      }
-    } else if (mounted) {
+    final fetched = await NamazSureleriStorage.fetchAndCacheSurah(surah);
+    if (mounted) {
       setState(() {
+        _verses = fetched;
         _loading = false;
-        _hasError = true;
+        _hasError = fetched.isEmpty;
       });
-    }
-  }
-
-  List<NamazVerse> _decodeVerses(String raw, int surahId) {
-    try {
-      final List list = jsonDecode(raw) as List;
-      final out = list.map((e) {
-        final num = (e['n'] as int?) ?? 1;
-        return NamazVerse(
-          number: num,
-          arabic: _stripLeadingBesmele((e['a'] ?? '').toString(), surahId, num),
-          transcription: _formatTurkishOkunus((e['t'] ?? '').toString()),
-          meal: (e['m'] ?? '').toString(),
-        );
-      }).toList();
-      out.sort((a, b) => a.number.compareTo(b.number));
-      return out;
-    } catch (_) {
-      return [];
     }
   }
 
@@ -1168,7 +1293,7 @@ class _NamazSureOkumaEkraniState extends State<NamazSureOkumaEkrani> {
                             mainAxisSize: MainAxisSize.min,
                             children: [
                               Text(
-                                'Sûre yüklenemedi. İnternet bağlantınızı kontrol edip tekrar deneyin.',
+                                'Bu sûre henüz cihaza indirilmemiş. İnternete bağlanıp tekrar deneyin; bir kez indirildiğinde internetsiz de açılacaktır.',
                                 textAlign: TextAlign.center,
                                 style: s.getLatinStyle(color: s.textSecondary),
                               ),
