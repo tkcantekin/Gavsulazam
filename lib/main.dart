@@ -1,8 +1,10 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:google_fonts/google_fonts.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:geolocator/geolocator.dart';
@@ -845,7 +847,7 @@ class _HomeScreenState extends State<HomeScreen> {
         ),
         const SizedBox(height: 14),
         Container(
-          padding: const EdgeInsets.all(18),
+          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
           decoration: BoxDecoration(
             color: s.primaryColor,
             borderRadius: BorderRadius.circular(18),
@@ -857,69 +859,64 @@ class _HomeScreenState extends State<HomeScreen> {
               ),
             ],
           ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
             children: [
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Container(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                    decoration: BoxDecoration(
-                      color: s.secondaryColor,
-                      borderRadius: BorderRadius.circular(20),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 10, vertical: 4),
+                          decoration: BoxDecoration(
+                            color: s.secondaryColor,
+                            borderRadius: BorderRadius.circular(20),
+                          ),
+                          child: Text(
+                            'Sıradaki Vakit: $_nextPrayer',
+                            style: s.getLatinStyle(
+                              size: 12,
+                              weight: FontWeight.w700,
+                              color: const Color(0xFF2B210E),
+                            ),
+                          ),
+                        ),
+                        if (_loading) ...[
+                          const SizedBox(width: 8),
+                          const SizedBox(
+                            width: 14,
+                            height: 14,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              color: Colors.white,
+                            ),
+                          ),
+                        ],
+                      ],
                     ),
-                    child: Text(
-                      'Sıradaki Vakit: $_nextPrayer',
+                    const SizedBox(height: 12),
+                    Text(
+                      'Kalan Süre',
+                      style: s.getLatinStyle(size: 13, color: Colors.white70),
+                    ),
+                    Text(
+                      _remainingText,
                       style: s.getLatinStyle(
-                        size: 12,
-                        weight: FontWeight.w700,
-                        color: const Color(0xFF2B210E),
-                      ),
-                    ),
-                  ),
-                  if (_loading)
-                    const SizedBox(
-                      width: 16,
-                      height: 16,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2,
+                        size: 30,
+                        weight: FontWeight.w800,
                         color: Colors.white,
                       ),
                     ),
-                ],
+                  ],
+                ),
               ),
-              const SizedBox(height: 14),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                crossAxisAlignment: CrossAxisAlignment.end,
-                children: [
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text('Kalan Süre',
-                          style: s.getLatinStyle(
-                              size: 13, color: Colors.white70)),
-                      Text(
-                        _remainingText,
-                        style: s.getLatinStyle(
-                          size: 30,
-                          weight: FontWeight.w800,
-                          color: Colors.white,
-                        ),
-                      ),
-                    ],
-                  ),
-                  Text(
-                    _times[_nextPrayer] ?? '',
-                    style: s.getLatinStyle(
-                      size: 24,
-                      weight: FontWeight.w700,
-                      color: s.secondaryColor,
-                    ),
-                  ),
-                ],
+              const SizedBox(width: 10),
+              _RisaletBadgeLogo(
+                secondaryColor: s.secondaryColor,
               ),
             ],
           ),
@@ -1100,7 +1097,7 @@ class _HomeScreenState extends State<HomeScreen> {
                               ),
                               const SizedBox(height: 3),
                               Text(
-                                'Sayfa ${_lastNamazSurah.page} • ${_lastNamazSurah.juz}. Cüz • $_lastNamazTimeAgo',
+                                '${_lastNamazSurah.shortSubtitle} • $_lastNamazTimeAgo',
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: s.getLatinStyle(
@@ -1324,6 +1321,275 @@ class _HomeScreenState extends State<HomeScreen> {
       ),
     );
   }
+}
+
+class _RisaletBadgeLogo extends StatelessWidget {
+  final Color secondaryColor;
+
+  const _RisaletBadgeLogo({required this.secondaryColor});
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      width: 90,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          CustomPaint(
+            size: const Size(60, 56),
+            painter: _RisaletEmblemPainter(secondaryColor: secondaryColor),
+          ),
+          const SizedBox(height: 3),
+          Text(
+            'Risalet',
+            maxLines: 1,
+            style: GoogleFonts.merriweather(
+              fontSize: 16,
+              fontWeight: FontWeight.w800,
+              color: Colors.white,
+              height: 1.0,
+              letterSpacing: 0.4,
+            ),
+          ),
+          const SizedBox(height: 3),
+          CustomPaint(
+            size: const Size(68, 10),
+            painter: _RisaletBottomOrnamentPainter(color: secondaryColor),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _RisaletEmblemPainter extends CustomPainter {
+  final Color secondaryColor;
+
+  _RisaletEmblemPainter({required this.secondaryColor});
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final w = size.width;
+    final h = size.height;
+    const cream = Color(0xFFFAF6EC);
+
+    // 1) Mihrap kemeri (sivri İslami kemer)
+    final archPath = Path()
+      ..moveTo(w * 0.16, h * 0.72)
+      ..lineTo(w * 0.16, h * 0.44)
+      ..cubicTo(w * 0.16, h * 0.25, w * 0.36, h * 0.17, w * 0.50, h * 0.04)
+      ..cubicTo(w * 0.64, h * 0.17, w * 0.84, h * 0.25, w * 0.84, h * 0.44)
+      ..lineTo(w * 0.84, h * 0.72)
+      ..close();
+
+    canvas.drawPath(
+      archPath,
+      Paint()
+        ..color = Colors.black.withValues(alpha: 0.20)
+        ..style = PaintingStyle.fill
+        ..isAntiAlias = true,
+    );
+
+    // Kemer içi ince geometrik hatlar
+    canvas.save();
+    canvas.clipPath(archPath);
+    final latticePaint = Paint()
+      ..color = secondaryColor.withValues(alpha: 0.22)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.0
+      ..isAntiAlias = true;
+    final innerArch = Path()
+      ..moveTo(w * 0.23, h * 0.70)
+      ..lineTo(w * 0.23, h * 0.46)
+      ..cubicTo(w * 0.23, h * 0.30, w * 0.39, h * 0.23, w * 0.50, h * 0.12)
+      ..cubicTo(w * 0.61, h * 0.23, w * 0.77, h * 0.30, w * 0.77, h * 0.46)
+      ..lineTo(w * 0.77, h * 0.70);
+    canvas.drawPath(innerArch, latticePaint);
+    canvas.drawLine(Offset(w * 0.50, h * 0.04), Offset(w * 0.50, h * 0.15), latticePaint);
+    canvas.restore();
+
+    canvas.drawPath(
+      archPath,
+      Paint()
+        ..color = secondaryColor
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = w * 0.036
+        ..strokeJoin = StrokeJoin.round
+        ..isAntiAlias = true,
+    );
+
+    // 2) Tepe 8 köşeli yıldız
+    _drawOctagram(
+      canvas,
+      Offset(w * 0.50, h * 0.20),
+      w * 0.11,
+      Paint()
+        ..color = secondaryColor
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = w * 0.022
+        ..isAntiAlias = true,
+    );
+
+    // 3) Hilal
+    final moonOuter = Path()
+      ..addOval(Rect.fromCircle(
+          center: Offset(w * 0.50, h * 0.36), radius: w * 0.090));
+    final moonInner = Path()
+      ..addOval(Rect.fromCircle(
+          center: Offset(w * 0.532, h * 0.335), radius: w * 0.075));
+    canvas.drawPath(
+      Path.combine(PathOperation.difference, moonOuter, moonInner),
+      Paint()
+        ..color = secondaryColor
+        ..style = PaintingStyle.fill
+        ..isAntiAlias = true,
+    );
+
+    // 4) Kubbe silueti
+    canvas.drawLine(
+      Offset(w * 0.50, h * 0.44),
+      Offset(w * 0.50, h * 0.49),
+      Paint()
+        ..color = cream
+        ..strokeWidth = w * 0.022
+        ..strokeCap = StrokeCap.round,
+    );
+    final domePath = Path()
+      ..moveTo(w * 0.36, h * 0.67)
+      ..cubicTo(w * 0.36, h * 0.55, w * 0.44, h * 0.52, w * 0.50, h * 0.48)
+      ..cubicTo(w * 0.56, h * 0.52, w * 0.64, h * 0.55, w * 0.64, h * 0.67);
+    canvas.drawPath(
+      domePath,
+      Paint()
+        ..color = cream
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = w * 0.038
+        ..strokeCap = StrokeCap.round
+        ..isAntiAlias = true,
+    );
+
+    // 5) Açık kitap (alt gövde ve sayfalar)
+    final coverPath = Path()
+      ..moveTo(w * 0.50, h * 0.90)
+      ..quadraticBezierTo(w * 0.28, h * 0.82, w * 0.05, h * 0.86)
+      ..lineTo(w * 0.16, h * 0.62)
+      ..quadraticBezierTo(w * 0.34, h * 0.59, w * 0.50, h * 0.74)
+      ..quadraticBezierTo(w * 0.66, h * 0.59, w * 0.84, h * 0.62)
+      ..lineTo(w * 0.95, h * 0.86)
+      ..quadraticBezierTo(w * 0.72, h * 0.82, w * 0.50, h * 0.90)
+      ..close();
+    canvas.drawPath(
+      coverPath,
+      Paint()
+        ..color = secondaryColor
+        ..style = PaintingStyle.fill
+        ..isAntiAlias = true,
+    );
+
+    final leftPage = Path()
+      ..moveTo(w * 0.49, h * 0.85)
+      ..quadraticBezierTo(w * 0.31, h * 0.78, w * 0.11, h * 0.81)
+      ..lineTo(w * 0.18, h * 0.61)
+      ..quadraticBezierTo(w * 0.35, h * 0.59, w * 0.49, h * 0.73)
+      ..close();
+    final rightPage = Path()
+      ..moveTo(w * 0.51, h * 0.85)
+      ..quadraticBezierTo(w * 0.69, h * 0.78, w * 0.89, h * 0.81)
+      ..lineTo(w * 0.82, h * 0.61)
+      ..quadraticBezierTo(w * 0.65, h * 0.59, w * 0.51, h * 0.73)
+      ..close();
+    final pagePaint = Paint()
+      ..color = cream
+      ..style = PaintingStyle.fill
+      ..isAntiAlias = true;
+    canvas.drawPath(leftPage, pagePaint);
+    canvas.drawPath(rightPage, pagePaint);
+
+    final pageLine = Paint()
+      ..color = secondaryColor
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = w * 0.018
+      ..strokeCap = StrokeCap.round
+      ..isAntiAlias = true;
+    canvas.drawPath(
+      Path()
+        ..moveTo(w * 0.22, h * 0.71)
+        ..quadraticBezierTo(w * 0.34, h * 0.69, w * 0.44, h * 0.75),
+      pageLine,
+    );
+    canvas.drawPath(
+      Path()
+        ..moveTo(w * 0.78, h * 0.71)
+        ..quadraticBezierTo(w * 0.66, h * 0.69, w * 0.56, h * 0.75),
+      pageLine,
+    );
+
+    // Alt elmas süs
+    final diamond = Path()
+      ..moveTo(w * 0.50, h * 0.91)
+      ..lineTo(w * 0.54, h * 0.95)
+      ..lineTo(w * 0.50, h * 0.99)
+      ..lineTo(w * 0.46, h * 0.95)
+      ..close();
+    canvas.drawPath(
+      diamond,
+      Paint()
+        ..color = secondaryColor
+        ..style = PaintingStyle.fill
+        ..isAntiAlias = true,
+    );
+  }
+
+  void _drawOctagram(Canvas canvas, Offset center, double size, Paint paint) {
+    final rect = Rect.fromCenter(center: Offset.zero, width: size, height: size);
+    canvas.save();
+    canvas.translate(center.dx, center.dy);
+    canvas.drawRect(rect, paint);
+    canvas.rotate(math.pi / 4);
+    canvas.drawRect(rect, paint);
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(covariant _RisaletEmblemPainter oldDelegate) =>
+      oldDelegate.secondaryColor != secondaryColor;
+}
+
+class _RisaletBottomOrnamentPainter extends CustomPainter {
+  final Color color;
+
+  _RisaletBottomOrnamentPainter({required this.color});
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final w = size.width;
+    final h = size.height;
+    final linePaint = Paint()
+      ..color = color
+      ..strokeWidth = 1.3
+      ..strokeCap = StrokeCap.round
+      ..isAntiAlias = true;
+
+    canvas.drawLine(Offset(w * 0.04, h * 0.5), Offset(w * 0.36, h * 0.5), linePaint);
+    canvas.drawLine(Offset(w * 0.64, h * 0.5), Offset(w * 0.96, h * 0.5), linePaint);
+
+    final starPaint = Paint()
+      ..color = color
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.2
+      ..isAntiAlias = true;
+    final rect = Rect.fromCenter(center: Offset.zero, width: h * 0.65, height: h * 0.65);
+    canvas.save();
+    canvas.translate(w * 0.5, h * 0.5);
+    canvas.drawRect(rect, starPaint);
+    canvas.rotate(math.pi / 4);
+    canvas.drawRect(rect, starPaint);
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(covariant _RisaletBottomOrnamentPainter oldDelegate) =>
+      oldDelegate.color != color;
 }
 
 // ==================== DUÂ / ZİKİR / SALAVAT EKRANI ====================
