@@ -1,11 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
-import 'dart:math' as math;
-import 'dart:typed_data';
 import 'package:audioplayers/audioplayers.dart';
-import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'ayarlar.dart';
@@ -42,27 +38,17 @@ class KuranScreen extends StatefulWidget {
 
 class _KuranScreenState extends State<KuranScreen> {
   static const int _totalPages = 604;
-  static const String _diyanetFontFamily = 'DiyanetShaikhHamdullah';
-  static const String _diyanetFontUrl =
-      'https://kuran.diyanet.gov.tr/fonts/ShaikhHamdullahMushaf.ttf';
-  static bool _fontLoadedGlobally = false;
-
-  static final RegExp _lafzatullahReg = RegExp(
-    r'^[وفبتأك]*[ال]ل[َّٰ]+ه[َُِ]?(?:مَّ)?[ۖۗۚۛۘۙۜ]*$',
-  );
-  static final RegExp _secavendOnlyReg = RegExp(r'^[ۖۗۚۛۘۙۜ]+$');
-
   final AudioPlayer _player = AudioPlayer();
 
   late PageController _pageCtrl;
   int _currentPage = 1;
   bool _isDinamik = false;
-  String _zemin = 'beyaz';
+  String _mushafHat = 'medine'; // 'medine' | 'tecvid'
+  String _zemin = 'kagit';
   bool _otoHatim = false;
   bool _secdeIkaz = true;
   bool _ekranAcik = true;
   double _arabicSize = 26.0;
-  bool _diyanetFontLoaded = _fontLoadedGlobally;
 
   String _hafizId = 'ar.alafasy';
   bool _isPlaying = false;
@@ -75,6 +61,7 @@ class _KuranScreenState extends State<KuranScreen> {
 
   final Map<int, List<_KuranAyet>> _pageCache = {};
   final Set<int> _loadingPages = {};
+  final Map<int, int> _imageRetryKeys = {};
   List<int> _bookmarks = [];
   Set<int> _hatimPages = {};
   bool _downloadingJuz = false;
@@ -86,7 +73,6 @@ class _KuranScreenState extends State<KuranScreen> {
     super.initState();
     _pageCtrl = PageController(initialPage: 0);
     _completeSub = _player.onPlayerComplete.listen((_) => _playNextAyah());
-    _loadDiyanetFont();
     _loadPrefs().then((_) {
       if (!mounted) return;
       if (widget.initialSheet == 'fihrist') {
@@ -105,54 +91,6 @@ class _KuranScreenState extends State<KuranScreen> {
     super.dispose();
   }
 
-  Future<void> _loadDiyanetFont() async {
-    if (_fontLoadedGlobally) {
-      if (mounted) setState(() => _diyanetFontLoaded = true);
-      return;
-    }
-    try {
-      final loader = FontLoader(_diyanetFontFamily);
-
-      // 1. Yerel asset varsa önce oradan yükle
-      try {
-        final assetData =
-            await rootBundle.load('assets/fonts/ShaikhHamdullahMushaf.ttf');
-        loader.addFont(Future.value(assetData));
-        await loader.load();
-        _fontLoadedGlobally = true;
-        if (mounted) setState(() => _diyanetFontLoaded = true);
-        return;
-      } catch (_) {}
-
-      // 2. Cihaz önbelleğinden veya Diyanet sunucusundan yükle
-      final prefs = await SharedPreferences.getInstance();
-      final cachedB64 = prefs.getString('diyanet_shaikh_hamdullah_ttf_b64');
-      Uint8List? bytes;
-
-      if (cachedB64 != null && cachedB64.isNotEmpty) {
-        bytes = base64Decode(cachedB64);
-      } else {
-        final res = await http
-            .get(Uri.parse(_diyanetFontUrl))
-            .timeout(const Duration(seconds: 15));
-        if (res.statusCode == 200 && res.bodyBytes.length > 10000) {
-          bytes = res.bodyBytes;
-          await prefs.setString(
-            'diyanet_shaikh_hamdullah_ttf_b64',
-            base64Encode(bytes),
-          );
-        }
-      }
-
-      if (bytes != null) {
-        loader.addFont(Future.value(ByteData.sublistView(bytes)));
-        await loader.load();
-        _fontLoadedGlobally = true;
-        if (mounted) setState(() => _diyanetFontLoaded = true);
-      }
-    } catch (_) {}
-  }
-
   Future<void> _loadPrefs() async {
     final p = await SharedPreferences.getInstance();
     final savedPage = (p.getInt('kuran_last_page') ?? 1).clamp(1, _totalPages);
@@ -163,7 +101,8 @@ class _KuranScreenState extends State<KuranScreen> {
       setState(() {
         _currentPage = savedPage;
         _isDinamik = p.getBool('kuran_dinamik') ?? false;
-        _zemin = p.getString('kuran_zemin_v2') ?? 'beyaz';
+        _mushafHat = p.getString('kuran_mushaf_hat') ?? 'medine';
+        _zemin = p.getString('kuran_zemin') ?? 'kagit';
         _otoHatim = p.getBool('kuran_oto_hatim') ?? false;
         _secdeIkaz = p.getBool('kuran_secde_ikaz') ?? true;
         _ekranAcik = p.getBool('kuran_ekran_acik') ?? true;
@@ -174,13 +113,12 @@ class _KuranScreenState extends State<KuranScreen> {
           _hatimPages = Set<int>.from(jsonDecode(hatimRaw));
         }
       });
-      if (savedPage > 1 && _pageCtrl.hasClients) {
-        _pageCtrl.jumpToPage(savedPage - 1);
-      } else {
-        _pageCtrl.dispose();
-        _pageCtrl = PageController(initialPage: savedPage - 1);
-        setState(() {});
-      }
+
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && _pageCtrl.hasClients && savedPage > 1) {
+          _pageCtrl.jumpToPage(savedPage - 1);
+        }
+      });
     }
     await _fetchPage(savedPage);
   }
@@ -189,7 +127,8 @@ class _KuranScreenState extends State<KuranScreen> {
     final p = await SharedPreferences.getInstance();
     await p.setInt('kuran_last_page', _currentPage);
     await p.setBool('kuran_dinamik', _isDinamik);
-    await p.setString('kuran_zemin_v2', _zemin);
+    await p.setString('kuran_mushaf_hat', _mushafHat);
+    await p.setString('kuran_zemin', _zemin);
     await p.setBool('kuran_oto_hatim', _otoHatim);
     await p.setBool('kuran_secde_ikaz', _secdeIkaz);
     await p.setBool('kuran_ekran_acik', _ekranAcik);
@@ -199,52 +138,58 @@ class _KuranScreenState extends State<KuranScreen> {
 
   Color get _bgColor {
     switch (_zemin) {
-      case 'kagit':
-        return const Color(0xFFF6F1E7);
+      case 'beyaz':
+        return const Color(0xFFFCFCFA);
       case 'turkuaz':
         return const Color(0xFFEDF5F4);
       case 'bordo':
         return const Color(0xFFFAF3F4);
       default:
-        return const Color(0xFFFFFFFF);
+        return const Color(0xFFF6F1E7);
     }
   }
 
   Color get _cardColor {
     switch (_zemin) {
-      case 'kagit':
-        return const Color(0xFFECE4D5);
+      case 'beyaz':
+        return const Color(0xFFF2F3F0);
       case 'turkuaz':
         return const Color(0xFFDFECEA);
       case 'bordo':
         return const Color(0xFFF2E6E8);
       default:
-        return const Color(0xFFF3F4F2);
+        return const Color(0xFFECE4D5);
     }
   }
 
   Color get _borderColor {
     switch (_zemin) {
-      case 'kagit':
-        return const Color(0xFFD9CEBA);
+      case 'beyaz':
+        return const Color(0xFFE0E2DC);
       case 'turkuaz':
         return const Color(0xFFC8DDD9);
       case 'bordo':
         return const Color(0xFFE2CFD2);
       default:
-        return const Color(0xFFE3E5E1);
+        return const Color(0xFFD9CEBA);
     }
   }
 
-  Color get _textColor => const Color(0xFF181818);
-  Color get _mutedColor => const Color(0xFF666666);
+  Color get _textColor => const Color(0xFF1C1915);
+  Color get _mutedColor => const Color(0xFF6B6257);
   Color get _accentColor =>
-      _zemin == 'bordo' ? const Color(0xFF7D2933) : const Color(0xFF0E7C61);
-  Color get _lafzatullahColor => const Color(0xFFA31D36);
-  Color get _secavendColor => const Color(0xFFC62828);
-  Color get _surahBorderColor => const Color(0xFFD5A0B3);
+      _zemin == 'bordo' ? const Color(0xFF7D2933) : const Color(0xFF1B4D3E);
 
-  TextStyle _diyanetArabicStyle({
+  /// Resmî 604 sayfa Mushaf görseli URL'i (Kral Fahd Medine Mushafı / KFGQPC)
+  String _mushafImageUrl(int page) {
+    if (_mushafHat == 'tecvid') {
+      return 'https://cdn.jsdelivr.net/gh/SakinaDevGroup/mushaf-tajweed-cdn@main/light/p$page.png';
+    }
+    final padded = page.toString().padLeft(3, '0');
+    return 'https://android.quran.com/data/width_1260/page$padded.png';
+  }
+
+  TextStyle _bilgisayarHatStyle({
     required double size,
     double height = 2.05,
     Color? color,
@@ -258,14 +203,12 @@ class _KuranScreenState extends State<KuranScreen> {
           backgroundColor: backgroundColor,
         )
         .copyWith(
-          fontFamily: _diyanetFontLoaded ? _diyanetFontFamily : null,
+          fontFamily: 'Amiri',
           fontFamilyFallback: const [
-            'Lateef',
-            'Scheherazade New',
             'Noto Naskh Arabic',
-            'Amiri Quran',
+            'Scheherazade New',
             'Geeza Pro',
-            'sans-serif',
+            'Arial',
           ],
           wordSpacing: 2.0,
           letterSpacing: 0.0,
@@ -295,19 +238,33 @@ class _KuranScreenState extends State<KuranScreen> {
     return 'Sûre $surahNo';
   }
 
+  /// Harekeleri, vakıf işaretlerini ve elif varyasyonlarını temizleyip karşılaştırır
+  String _normalizeArabicWord(String w) {
+    return w
+        .replaceAll(
+          RegExp(r'[\u0610-\u061A\u064B-\u065F\u0670\u06D6-\u06ED\u0640]'),
+          '',
+        )
+        .replaceAll(RegExp(r'[ٱأإآ]'), 'ا')
+        .trim();
+  }
+
+  /// Sûre başındaki (1. ve 9. sûre hariç) gömülü Besmeleyi hatasız ayıklar
   String _stripLeadingBasmala(String text) {
-    const basmalalar = [
-      'بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ',
-      'بِسْمِ اللّٰهِ الرَّحْمٰنِ الرَّحِيمِ',
-      'بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ',
-      'بِسْمِ اللَّهِ الرَّحْمَـٰنِ الرَّحِيمِ',
-    ];
-    for (final b in basmalalar) {
-      if (text.startsWith(b)) {
-        return text.substring(b.length).trim();
+    final words = text.trim().split(RegExp(r'\s+'));
+    if (words.length > 4) {
+      final w0 = _normalizeArabicWord(words[0]);
+      final w1 = _normalizeArabicWord(words[1]);
+      final w2 = _normalizeArabicWord(words[2]);
+      final w3 = _normalizeArabicWord(words[3]);
+      if (w0 == 'بسم' &&
+          w1 == 'الله' &&
+          (w2 == 'الرحمن' || w2 == 'الرحمان') &&
+          w3 == 'الرحيم') {
+        return words.sublist(4).join(' ').trim();
       }
     }
-    return text;
+    return text.trim();
   }
 
   Future<List<_KuranAyet>> _fetchPage(int page) async {
@@ -317,17 +274,18 @@ class _KuranScreenState extends State<KuranScreen> {
 
     try {
       final prefs = await SharedPreferences.getInstance();
-      String? arRaw = prefs.getString('kuran_ar_simple_p$page');
+      // Tanzil onaylı Uthmani metin için önbellek anahtarı
+      String? arRaw = prefs.getString('kuran_ar_uthmani_p$page');
       String? trRaw = prefs.getString('kuran_tr_p$page');
 
       if (arRaw == null) {
         final res = await http
             .get(Uri.parse(
-                'https://api.alquran.cloud/v1/page/$page/quran-simple'))
+                'https://api.alquran.cloud/v1/page/$page/quran-uthmani'))
             .timeout(const Duration(seconds: 12));
         if (res.statusCode == 200) {
           arRaw = res.body;
-          await prefs.setString('kuran_ar_simple_p$page', arRaw);
+          await prefs.setString('kuran_ar_uthmani_p$page', arRaw);
         }
       }
 
@@ -397,7 +355,13 @@ class _KuranScreenState extends State<KuranScreen> {
     final page = index + 1;
     setState(() => _currentPage = page);
     _fetchPage(page);
-    if (page < _totalPages) _fetchPage(page + 1);
+    if (page < _totalPages) {
+      _fetchPage(page + 1);
+      if (mounted) {
+        precacheImage(NetworkImage(_mushafImageUrl(page + 1)), context)
+            .catchError((_) {});
+      }
+    }
     if (_otoHatim) {
       _markHatim(page, silent: true);
     }
@@ -563,155 +527,6 @@ class _KuranScreenState extends State<KuranScreen> {
     return n.toString().split('').map((c) => digits[int.parse(c)]).join();
   }
 
-  /// Lafzatullah ve durak işaretlerini kırmızıya boyayan kelime bazlı ayrıştırıcı
-  List<InlineSpan> _buildColoredArabicSpans(
-    String text, {
-    required double size,
-    required double height,
-    Color? backgroundColor,
-    VoidCallback? onTap,
-  }) {
-    final tokens = text.split(RegExp(r'\s+'));
-    final spans = <InlineSpan>[];
-    final recognizer = onTap != null ? (TapGestureRecognizer()..onTap = onTap) : null;
-
-    for (int i = 0; i < tokens.length; i++) {
-      final token = tokens[i];
-      if (token.isEmpty) continue;
-
-      Color tokenColor = _textColor;
-      if (_secavendOnlyReg.hasMatch(token)) {
-        tokenColor = _secavendColor;
-      } else if (_lafzatullahReg.hasMatch(token)) {
-        tokenColor = _lafzatullahColor;
-      }
-
-      spans.add(
-        TextSpan(
-          text: i < tokens.length - 1 ? '$token ' : token,
-          recognizer: recognizer,
-          style: _diyanetArabicStyle(
-            size: size,
-            height: height,
-            color: tokenColor,
-            backgroundColor: backgroundColor,
-          ),
-        ),
-      );
-    }
-    return spans;
-  }
-
-  Widget _buildSurahBanner(int surahNo) {
-    final info = (surahNo >= 1 && surahNo <= kuranSureleri.length)
-        ? kuranSureleri[surahNo - 1]
-        : kuranSureleri.first;
-
-    return Container(
-      width: double.infinity,
-      margin: const EdgeInsets.symmetric(vertical: 10),
-      child: Stack(
-        clipBehavior: Clip.none,
-        children: [
-          Container(
-            width: double.infinity,
-            padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 14),
-            decoration: BoxDecoration(
-              color: _bgColor,
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: _surahBorderColor, width: 1.4),
-            ),
-            child: Column(
-              children: [
-                Text(
-                  'سُورَةُ ${info.arapca}',
-                  textDirection: TextDirection.rtl,
-                  style: _diyanetArabicStyle(
-                    size: (_arabicSize - 2).clamp(20, 28),
-                    height: 1.45,
-                    color: _textColor,
-                  ),
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  '${info.ad} Sûresi  •  ${info.tur}  •  ${info.ayetSayisi} ayet',
-                  style: _s.getLatinStyle(
-                    size: 11.5,
-                    weight: FontWeight.w500,
-                    color: _mutedColor,
-                  ),
-                ),
-              ],
-            ),
-          ),
-          // Köşe baklavaları
-          Positioned(top: -3, left: -3, child: _cornerDiamond()),
-          Positioned(top: -3, right: -3, child: _cornerDiamond()),
-          Positioned(bottom: -3, left: -3, child: _cornerDiamond()),
-          Positioned(bottom: -3, right: -3, child: _cornerDiamond()),
-        ],
-      ),
-    );
-  }
-
-  Widget _cornerDiamond() {
-    return Transform.rotate(
-      angle: math.pi / 4,
-      child: Container(
-        width: 7,
-        height: 7,
-        color: _surahBorderColor,
-      ),
-    );
-  }
-
-  Widget _buildBasmalaBanner() {
-    return Padding(
-      padding: const EdgeInsets.only(top: 4, bottom: 8),
-      child: Center(
-        child: Directionality(
-          textDirection: TextDirection.rtl,
-          child: Text.rich(
-            TextSpan(
-              children: _buildColoredArabicSpans(
-                'بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ',
-                size: (_arabicSize - 3).clamp(18, 28),
-                height: 1.65,
-              ),
-            ),
-            textAlign: TextAlign.center,
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildAyahRozet(int noInSurah, bool isHighlighted, VoidCallback onTap) {
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        margin: const EdgeInsets.symmetric(horizontal: 5),
-        width: 28,
-        height: 28,
-        child: CustomPaint(
-          painter: _ScallopedRosettePainter(
-            color: isHighlighted ? _lafzatullahColor : _accentColor,
-          ),
-          child: Center(
-            child: Text(
-              _toArabicDigits(noInSurah),
-              style: _s.getLatinStyle(
-                size: noInSurah >= 100 ? 9.5 : 11,
-                weight: FontWeight.w700,
-                color: Colors.white,
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
   void _openHafizSheet() {
     showModalBottomSheet(
       context: context,
@@ -861,7 +676,7 @@ class _KuranScreenState extends State<KuranScreen> {
             ),
             Text(
               s.arapca,
-              style: _diyanetArabicStyle(
+              style: _bilgisayarHatStyle(
                 size: 19,
                 height: 1.3,
                 color: isCurrent ? _accentColor : _textColor,
@@ -1114,19 +929,23 @@ class _KuranScreenState extends State<KuranScreen> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-              '${cuz.no}. Cüz (${cuz.baslangicSayfa}-$endPage) indiriliyor...'),
+              '${cuz.no}. Cüz (${cuz.baslangicSayfa}-$endPage) önbelleğe alınıyor...'),
         ),
       );
     }
     for (int p = cuz.baslangicSayfa; p <= endPage; p++) {
       await _fetchPage(p);
+      if (mounted) {
+        await precacheImage(NetworkImage(_mushafImageUrl(p)), context)
+            .catchError((_) {});
+      }
     }
     if (mounted) {
       setState(() => _downloadingJuz = false);
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
             content:
-                Text('${cuz.no}. Cüz indirildi. İnternetsiz okuyabilirsiniz.')),
+                Text('${cuz.no}. Cüz hazırlandı. İnternetsiz okuyabilirsiniz.')),
       );
     }
   }
@@ -1181,179 +1000,210 @@ class _KuranScreenState extends State<KuranScreen> {
             _saveSettings();
           }
 
-          return Padding(
-            padding: const EdgeInsets.fromLTRB(20, 12, 20, 22),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Center(
-                  child: Container(
-                    width: 38,
-                    height: 4,
-                    decoration: BoxDecoration(
-                      color: _borderColor,
-                      borderRadius: BorderRadius.circular(4),
+          return SafeArea(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.fromLTRB(20, 12, 20, 22),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Center(
+                    child: Container(
+                      width: 38,
+                      height: 4,
+                      decoration: BoxDecoration(
+                        color: _borderColor,
+                        borderRadius: BorderRadius.circular(4),
+                      ),
                     ),
                   ),
-                ),
-                const SizedBox(height: 12),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Text(
-                      'Okuma ayarları',
-                      style: _s.getLatinStyle(
-                        size: 20,
-                        weight: FontWeight.w700,
-                        color: _textColor,
-                      ),
-                    ),
-                    IconButton(
-                      icon: Icon(Icons.close, color: _textColor),
-                      onPressed: () => Navigator.pop(ctx),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 10),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceAround,
-                  children: [
-                    _zeminSecenek('beyaz', 'Beyaz', const Color(0xFFFFFFFF),
-                        () => upd(() => _zemin = 'beyaz')),
-                    _zeminSecenek('kagit', 'Kâğıt', const Color(0xFFF6F1E7),
-                        () => upd(() => _zemin = 'kagit')),
-                    _zeminSecenek('turkuaz', 'Turkuaz', const Color(0xFFEDF5F4),
-                        () => upd(() => _zemin = 'turkuaz')),
-                    _zeminSecenek('bordo', 'Bordo', const Color(0xFFFAF3F4),
-                        () => upd(() => _zemin = 'bordo')),
-                  ],
-                ),
-                const SizedBox(height: 16),
-                Row(
-                  children: [
-                    Expanded(
-                      child: _modKart(
-                        icon: Icons.menu_book_outlined,
-                        title: 'Mushaf',
-                        sub: 'Sayfa akışı',
-                        active: !_isDinamik,
-                        onTap: () => upd(() => _isDinamik = false),
-                      ),
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: _modKart(
-                        icon: Icons.article_outlined,
-                        title: 'Dinamik',
-                        sub: 'Meal + âyet',
-                        active: _isDinamik,
-                        onTap: () => upd(() => _isDinamik = true),
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 14),
-                Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                  decoration: BoxDecoration(
-                    color: _cardColor.withValues(alpha: 0.65),
-                    borderRadius: BorderRadius.circular(14),
-                  ),
-                  child: Row(
+                  const SizedBox(height: 12),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      Text('Yazı Boyutu',
-                          style: _s.getLatinStyle(
-                              size: 13.5, weight: FontWeight.w700)),
-                      Expanded(
-                        child: Slider(
-                          min: 20,
-                          max: 34,
-                          activeColor: _accentColor,
-                          inactiveColor: _borderColor,
-                          value: _arabicSize,
-                          onChanged: (v) => upd(() => _arabicSize = v),
+                      Text(
+                        'Okuma ayarları',
+                        style: _s.getLatinStyle(
+                          size: 20,
+                          weight: FontWeight.w700,
+                          color: _textColor,
                         ),
                       ),
-                      Text('${_arabicSize.round()}',
-                          style: _s.getLatinStyle(
-                              size: 13.5, weight: FontWeight.w700)),
+                      IconButton(
+                        icon: Icon(Icons.close, color: _textColor),
+                        onPressed: () => Navigator.pop(ctx),
+                      ),
                     ],
                   ),
-                ),
-                const SizedBox(height: 8),
-                SwitchListTile(
-                  dense: true,
-                  contentPadding: EdgeInsets.zero,
-                  title: Text('Otomatik hatime işle',
-                      style: _s.getLatinStyle(
-                          size: 14.5, weight: FontWeight.w600)),
-                  activeThumbColor: Colors.white,
-                  activeTrackColor: _accentColor,
-                  value: _otoHatim,
-                  onChanged: (v) => upd(() => _otoHatim = v),
-                ),
-                SwitchListTile(
-                  dense: true,
-                  contentPadding: EdgeInsets.zero,
-                  title: Text('Secde âyeti ikazı',
-                      style: _s.getLatinStyle(
-                          size: 14.5, weight: FontWeight.w600)),
-                  activeThumbColor: Colors.white,
-                  activeTrackColor: _accentColor,
-                  value: _secdeIkaz,
-                  onChanged: (v) => upd(() => _secdeIkaz = v),
-                ),
-                SwitchListTile(
-                  dense: true,
-                  contentPadding: EdgeInsets.zero,
-                  title: Text('Ekran açık kalsın',
-                      style: _s.getLatinStyle(
-                          size: 14.5, weight: FontWeight.w600)),
-                  activeThumbColor: Colors.white,
-                  activeTrackColor: _accentColor,
-                  value: _ekranAcik,
-                  onChanged: (v) => upd(() => _ekranAcik = v),
-                ),
-                const SizedBox(height: 8),
-                Row(
-                  children: [
-                    Expanded(
-                      child: OutlinedButton.icon(
-                        style: OutlinedButton.styleFrom(
-                          foregroundColor: _textColor,
-                          side: BorderSide(color: _borderColor),
-                          padding: const EdgeInsets.symmetric(vertical: 11),
+                  const SizedBox(height: 10),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceAround,
+                    children: [
+                      _zeminSecenek('kagit', 'Kâğıt', const Color(0xFFF6F1E7),
+                          () => upd(() => _zemin = 'kagit')),
+                      _zeminSecenek('beyaz', 'Beyaz', const Color(0xFFFCFCFA),
+                          () => upd(() => _zemin = 'beyaz')),
+                      _zeminSecenek('turkuaz', 'Turkuaz',
+                          const Color(0xFFEDF5F4), () => upd(() => _zemin = 'turkuaz')),
+                      _zeminSecenek('bordo', 'Bordo', const Color(0xFFFAF3F4),
+                          () => upd(() => _zemin = 'bordo')),
+                    ],
+                  ),
+                  const SizedBox(height: 16),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: _modKart(
+                          icon: Icons.menu_book_outlined,
+                          title: 'Mushaf',
+                          sub: '15 satır sayfa',
+                          active: !_isDinamik,
+                          onTap: () => upd(() => _isDinamik = false),
                         ),
-                        onPressed: () {
-                          Navigator.pop(ctx);
-                          _downloadCurrentJuzOffline();
-                        },
-                        icon: const Icon(Icons.cloud_download_outlined, size: 19),
-                        label: Text(
-                            _downloadingJuz ? 'İndiriliyor...' : 'Cüzü İndir'),
                       ),
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: OutlinedButton.icon(
-                        style: OutlinedButton.styleFrom(
-                          foregroundColor: _textColor,
-                          side: BorderSide(color: _borderColor),
-                          padding: const EdgeInsets.symmetric(vertical: 11),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: _modKart(
+                          icon: Icons.article_outlined,
+                          title: 'Dinamik',
+                          sub: 'Meal + âyet',
+                          active: _isDinamik,
+                          onTap: () => upd(() => _isDinamik = true),
                         ),
-                        onPressed: () {
-                          Navigator.pop(ctx);
-                          _openOkumaDuasiDialog();
-                        },
-                        icon: const Icon(Icons.menu_book_outlined, size: 19),
-                        label: const Text('Okuma Duası'),
+                      ),
+                    ],
+                  ),
+                  if (!_isDinamik) ...[
+                    const SizedBox(height: 12),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: _modKart(
+                            icon: Icons.auto_stories_outlined,
+                            title: 'Medine Mushafı',
+                            sub: 'Klasik hat',
+                            active: _mushafHat == 'medine',
+                            onTap: () => upd(() => _mushafHat = 'medine'),
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: _modKart(
+                            icon: Icons.palette_outlined,
+                            title: 'Tecvidli Hat',
+                            sub: 'Renkli tecvid',
+                            active: _mushafHat == 'tecvid',
+                            onTap: () => upd(() => _mushafHat = 'tecvid'),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ] else ...[
+                    const SizedBox(height: 14),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 12, vertical: 8),
+                      decoration: BoxDecoration(
+                        color: _cardColor.withValues(alpha: 0.65),
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                      child: Row(
+                        children: [
+                          Text('Yazı Boyutu',
+                              style: _s.getLatinStyle(
+                                  size: 13.5, weight: FontWeight.w700)),
+                          Expanded(
+                            child: Slider(
+                              min: 20,
+                              max: 34,
+                              activeColor: _accentColor,
+                              inactiveColor: _borderColor,
+                              value: _arabicSize,
+                              onChanged: (v) => upd(() => _arabicSize = v),
+                            ),
+                          ),
+                          Text('${_arabicSize.round()}',
+                              style: _s.getLatinStyle(
+                                  size: 13.5, weight: FontWeight.w700)),
+                        ],
                       ),
                     ),
                   ],
-                ),
-              ],
+                  const SizedBox(height: 8),
+                  SwitchListTile(
+                    dense: true,
+                    contentPadding: EdgeInsets.zero,
+                    title: Text('Otomatik hatime işle',
+                        style: _s.getLatinStyle(
+                            size: 14.5, weight: FontWeight.w600)),
+                    activeThumbColor: Colors.white,
+                    activeTrackColor: _accentColor,
+                    value: _otoHatim,
+                    onChanged: (v) => upd(() => _otoHatim = v),
+                  ),
+                  SwitchListTile(
+                    dense: true,
+                    contentPadding: EdgeInsets.zero,
+                    title: Text('Secde âyeti ikazı',
+                        style: _s.getLatinStyle(
+                            size: 14.5, weight: FontWeight.w600)),
+                    activeThumbColor: Colors.white,
+                    activeTrackColor: _accentColor,
+                    value: _secdeIkaz,
+                    onChanged: (v) => upd(() => _secdeIkaz = v),
+                  ),
+                  SwitchListTile(
+                    dense: true,
+                    contentPadding: EdgeInsets.zero,
+                    title: Text('Ekran açık kalsın',
+                        style: _s.getLatinStyle(
+                            size: 14.5, weight: FontWeight.w600)),
+                    activeThumbColor: Colors.white,
+                    activeTrackColor: _accentColor,
+                    value: _ekranAcik,
+                    onChanged: (v) => upd(() => _ekranAcik = v),
+                  ),
+                  const SizedBox(height: 8),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: OutlinedButton.icon(
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: _textColor,
+                            side: BorderSide(color: _borderColor),
+                            padding: const EdgeInsets.symmetric(vertical: 11),
+                          ),
+                          onPressed: () {
+                            Navigator.pop(ctx);
+                            _downloadCurrentJuzOffline();
+                          },
+                          icon: const Icon(Icons.cloud_download_outlined,
+                              size: 19),
+                          label: Text(_downloadingJuz
+                              ? 'İndiriliyor...'
+                              : 'Cüzü İndir'),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: OutlinedButton.icon(
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: _textColor,
+                            side: BorderSide(color: _borderColor),
+                            padding: const EdgeInsets.symmetric(vertical: 11),
+                          ),
+                          onPressed: () {
+                            Navigator.pop(ctx);
+                            _openOkumaDuasiDialog();
+                          },
+                          icon: const Icon(Icons.menu_book_outlined, size: 19),
+                          label: const Text('Okuma Duası'),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
             ),
           );
         },
@@ -1418,22 +1268,28 @@ class _KuranScreenState extends State<KuranScreen> {
           children: [
             Icon(icon, size: 20, color: active ? _accentColor : _mutedColor),
             const SizedBox(width: 8),
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  title,
-                  style: _s.getLatinStyle(
-                    size: 14.5,
-                    weight: FontWeight.w700,
-                    color: active ? _accentColor : _textColor,
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: _s.getLatinStyle(
+                      size: 14,
+                      weight: FontWeight.w700,
+                      color: active ? _accentColor : _textColor,
+                    ),
                   ),
-                ),
-                Text(
-                  sub,
-                  style: _s.getLatinStyle(size: 11.5, color: _mutedColor),
-                ),
-              ],
+                  Text(
+                    sub,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: _s.getLatinStyle(size: 11.5, color: _mutedColor),
+                  ),
+                ],
+              ),
             ),
           ],
         ),
@@ -1441,64 +1297,124 @@ class _KuranScreenState extends State<KuranScreen> {
     );
   }
 
-  void _showAyahMealDialog(_KuranAyet a) {
+  void _openPageMealSheet(int page) async {
+    final ayahs = await _fetchPage(page);
+    if (!mounted) return;
     showModalBottomSheet(
       context: context,
+      isScrollControlled: true,
       backgroundColor: _bgColor,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
-      builder: (ctx) => Padding(
-        padding: const EdgeInsets.fromLTRB(20, 18, 20, 22),
+      builder: (ctx) => SizedBox(
+        height: MediaQuery.of(ctx).size.height * 0.78,
         child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text(
-              '${a.surahName} Sûresi • ${a.noInSurah}. Âyet',
-              style: _s.getLatinStyle(
-                size: 14.5,
-                weight: FontWeight.w700,
-                color: _accentColor,
+            const SizedBox(height: 10),
+            Container(
+              width: 38,
+              height: 4,
+              decoration: BoxDecoration(
+                color: _borderColor,
+                borderRadius: BorderRadius.circular(4),
               ),
             ),
-            const SizedBox(height: 12),
-            Directionality(
-              textDirection: TextDirection.rtl,
-              child: Text.rich(
-                TextSpan(
-                  children: _buildColoredArabicSpans(
-                    a.arabic,
-                    size: 24,
-                    height: 1.9,
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 14, 14, 8),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Text(
+                    'Sayfa $page • Âyetler & Meal',
+                    style: _s.getLatinStyle(
+                      size: 18,
+                      weight: FontWeight.w700,
+                      color: _textColor,
+                    ),
                   ),
-                ),
-                textAlign: TextAlign.right,
+                  IconButton(
+                    icon: Icon(Icons.close, color: _textColor),
+                    onPressed: () => Navigator.pop(ctx),
+                  ),
+                ],
               ),
             ),
-            if (a.turkish.isNotEmpty) ...[
-              const SizedBox(height: 12),
-              Text(
-                a.turkish,
-                style:
-                    _s.getLatinStyle(size: 14.5, height: 1.55, color: _textColor),
-              ),
-            ],
-            const SizedBox(height: 16),
-            ElevatedButton.icon(
-              style: ElevatedButton.styleFrom(
-                backgroundColor: _accentColor,
-                foregroundColor: Colors.white,
-                padding: const EdgeInsets.symmetric(vertical: 12),
-                shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12)),
-              ),
-              onPressed: () {
-                Navigator.pop(ctx);
-                _startAudioFromAyah(a, _currentPage);
-              },
-              icon: const Icon(Icons.play_arrow),
-              label: const Text('Bu Âyetten Dinle'),
+            Expanded(
+              child: ayahs.isEmpty
+                  ? Center(
+                      child: Text(
+                        'Âyet mealleri yüklenemedi. İnternetinizi kontrol edin.',
+                        style: _s.getLatinStyle(color: _mutedColor),
+                      ),
+                    )
+                  : ListView.builder(
+                      padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
+                      itemCount: ayahs.length,
+                      itemBuilder: (_, i) {
+                        final a = ayahs[i];
+                        return Container(
+                          margin: const EdgeInsets.only(bottom: 10),
+                          padding: const EdgeInsets.all(14),
+                          decoration: BoxDecoration(
+                            color: _cardColor.withValues(alpha: 0.45),
+                            borderRadius: BorderRadius.circular(14),
+                            border: Border.all(color: _borderColor),
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              Row(
+                                mainAxisAlignment:
+                                    MainAxisAlignment.spaceBetween,
+                                children: [
+                                  Text(
+                                    '${a.surahName} • ${a.noInSurah}. Âyet',
+                                    style: _s.getLatinStyle(
+                                      size: 13,
+                                      weight: FontWeight.w700,
+                                      color: _accentColor,
+                                    ),
+                                  ),
+                                  IconButton(
+                                    constraints: const BoxConstraints(),
+                                    padding: EdgeInsets.zero,
+                                    icon: Icon(Icons.play_circle_outline,
+                                        color: _accentColor, size: 22),
+                                    onPressed: () {
+                                      Navigator.pop(ctx);
+                                      _startAudioFromAyah(a, page);
+                                    },
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 6),
+                              Text(
+                                a.arabic,
+                                textAlign: TextAlign.right,
+                                textDirection: TextDirection.rtl,
+                                style: _bilgisayarHatStyle(
+                                  size: 21,
+                                  height: 1.9,
+                                  color: _textColor,
+                                ),
+                              ),
+                              if (a.turkish.isNotEmpty) ...[
+                                const SizedBox(height: 6),
+                                Text(
+                                  a.turkish,
+                                  style: _s.getLatinStyle(
+                                    size: 14,
+                                    height: 1.5,
+                                    color: _mutedColor,
+                                  ),
+                                ),
+                              ],
+                            ],
+                          ),
+                        );
+                      },
+                    ),
             ),
           ],
         ),
@@ -1506,80 +1422,193 @@ class _KuranScreenState extends State<KuranScreen> {
     );
   }
 
-  Widget _buildMushafPage(int page, List<_KuranAyet> ayahs) {
-    final hasSajda = ayahs.any((a) => a.hasSajda);
-    final spans = <InlineSpan>[];
+  /// Gerçek 15 satırlı, hatasız Kral Fahd / Medine Mushafı sayfa görünümü
+  Widget _buildMushafPage(int page) {
+    final cuz = _cuzForPage(page);
+    final sure = _sureForPage(page);
+    final ayahs = _pageCache[page];
+    final hasSajda = ayahs != null && ayahs.any((a) => a.hasSajda);
+    final retryNonce = _imageRetryKeys[page] ?? 0;
 
-    for (final a in ayahs) {
-      final isHighlighted = _playingAyahGlobalNo == a.globalNo;
-      if (a.noInSurah == 1) {
-        spans.add(
-          WidgetSpan(
-            alignment: PlaceholderAlignment.middle,
-            child: _buildSurahBanner(a.surahNo),
-          ),
-        );
-        if (a.surahNo != 1 && a.surahNo != 9) {
-          spans.add(
-            WidgetSpan(
-              alignment: PlaceholderAlignment.middle,
-              child: _buildBasmalaBanner(),
-            ),
-          );
-        }
-      }
-
-      spans.addAll(
-        _buildColoredArabicSpans(
-          a.arabic,
-          size: _arabicSize,
-          height: 2.08,
-          backgroundColor:
-              isHighlighted ? _accentColor.withValues(alpha: 0.14) : null,
-          onTap: () => _showAyahMealDialog(a),
-        ),
-      );
-      spans.add(const TextSpan(text: ' '));
-      spans.add(
-        WidgetSpan(
-          alignment: PlaceholderAlignment.middle,
-          child: _buildAyahRozet(
-            a.noInSurah,
-            isHighlighted,
-            () => _showAyahMealDialog(a),
-          ),
-        ),
-      );
-      spans.add(const TextSpan(text: ' '));
-    }
-
-    return SingleChildScrollView(
-      padding: const EdgeInsets.fromLTRB(18, 12, 18, 28),
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(10, 6, 10, 8),
       child: Column(
         children: [
+          // Çerçeve üst başlık satırı (Sûre No - Sûre Adı - Cüz No)
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Text(
+                  'السُّورَةُ ${_toArabicDigits(sure.no)}',
+                  style: _bilgisayarHatStyle(
+                      size: 15, height: 1.2, color: _mutedColor),
+                ),
+                Text(
+                  sure.arapca,
+                  style: _bilgisayarHatStyle(
+                      size: 17, height: 1.2, color: _accentColor),
+                ),
+                Text(
+                  'الْجُزْءُ ${_toArabicDigits(cuz.no)}',
+                  style: _bilgisayarHatStyle(
+                      size: 15, height: 1.2, color: _mutedColor),
+                ),
+              ],
+            ),
+          ),
           if (_secdeIkaz && hasSajda)
             Container(
-              margin: const EdgeInsets.only(bottom: 12),
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+              margin: const EdgeInsets.only(bottom: 6),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
               decoration: BoxDecoration(
                 color: _accentColor.withValues(alpha: 0.1),
-                borderRadius: BorderRadius.circular(16),
-                border: Border.all(color: _accentColor.withValues(alpha: 0.25)),
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(color: _accentColor.withValues(alpha: 0.28)),
               ),
               child: Text(
-                'Secde âyeti',
+                'Secde âyeti bu sayfada',
                 style: _s.getLatinStyle(
-                  size: 12,
+                  size: 11.5,
                   weight: FontWeight.w700,
                   color: _accentColor,
                 ),
               ),
             ),
-          Directionality(
-            textDirection: TextDirection.rtl,
-            child: Text.rich(
-              TextSpan(children: spans),
-              textAlign: TextAlign.justify,
+          // Çift çizgili klasik Mushaf çerçevesi
+          Expanded(
+            child: Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(3),
+              decoration: BoxDecoration(
+                color: _bgColor,
+                borderRadius: BorderRadius.circular(8),
+                border: Border.all(
+                  color: _accentColor.withValues(alpha: 0.55),
+                  width: 1.4,
+                ),
+              ),
+              child: Container(
+                decoration: BoxDecoration(
+                  color: _bgColor,
+                  borderRadius: BorderRadius.circular(6),
+                  border: Border.all(
+                    color: _accentColor.withValues(alpha: 0.35),
+                    width: 1,
+                  ),
+                ),
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(5),
+                  child: InteractiveViewer(
+                    minScale: 1.0,
+                    maxScale: 3.0,
+                    child: Center(
+                      child: Image.network(
+                        _mushafImageUrl(page),
+                        key: ValueKey('${_mushafHat}_${page}_$retryNonce'),
+                        fit: BoxFit.contain,
+                        color: _mushafHat == 'tecvid' ? _bgColor : null,
+                        colorBlendMode: _mushafHat == 'tecvid'
+                            ? BlendMode.multiply
+                            : null,
+                        loadingBuilder: (context, child, loadingProgress) {
+                          if (loadingProgress == null) return child;
+                          return Center(
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                CircularProgressIndicator(
+                                    color: _accentColor, strokeWidth: 2.4),
+                                const SizedBox(height: 10),
+                                Text(
+                                  'Sayfa $page yükleniyor...',
+                                  style: _s.getLatinStyle(
+                                      size: 12.5, color: _mutedColor),
+                                ),
+                              ],
+                            ),
+                          );
+                        },
+                        errorBuilder: (context, error, stackTrace) {
+                          return Center(
+                            child: Padding(
+                              padding: const EdgeInsets.all(20),
+                              child: Column(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(Icons.wifi_off_rounded,
+                                      size: 38, color: _mutedColor),
+                                  const SizedBox(height: 10),
+                                  Text(
+                                    'Sayfa $page görüntüsü yüklenemedi.\nİnternet bağlantınızı kontrol edin.',
+                                    textAlign: TextAlign.center,
+                                    style: _s.getLatinStyle(
+                                        size: 13.5, color: _mutedColor),
+                                  ),
+                                  const SizedBox(height: 12),
+                                  ElevatedButton.icon(
+                                    style: ElevatedButton.styleFrom(
+                                      backgroundColor: _accentColor,
+                                      foregroundColor: Colors.white,
+                                    ),
+                                    onPressed: () {
+                                      setState(() {
+                                        _imageRetryKeys[page] =
+                                            (_imageRetryKeys[page] ?? 0) + 1;
+                                      });
+                                    },
+                                    icon: const Icon(Icons.refresh, size: 18),
+                                    label: const Text('Yeniden Dene'),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          );
+                        },
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+          // Alt bilgi satırı: Sayfa Meali butonu + Arapça sayfa numarası
+          Padding(
+            padding: const EdgeInsets.fromLTRB(6, 5, 6, 0),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                InkWell(
+                  onTap: () => _openPageMealSheet(page),
+                  borderRadius: BorderRadius.circular(10),
+                  child: Padding(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(Icons.translate_rounded,
+                            size: 15, color: _accentColor),
+                        const SizedBox(width: 5),
+                        Text(
+                          'Sayfa Meali & Dinle',
+                          style: _s.getLatinStyle(
+                            size: 12,
+                            weight: FontWeight.w700,
+                            color: _accentColor,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+                Text(
+                  _toArabicDigits(page),
+                  style: _bilgisayarHatStyle(
+                      size: 16, height: 1.2, color: _mutedColor),
+                ),
+              ],
             ),
           ),
         ],
@@ -1589,7 +1618,7 @@ class _KuranScreenState extends State<KuranScreen> {
 
   Widget _buildDinamikPage(int page, List<_KuranAyet> ayahs) {
     return ListView.builder(
-      padding: const EdgeInsets.fromLTRB(16, 10, 16, 26),
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
       itemCount: ayahs.length,
       itemBuilder: (_, i) {
         final a = ayahs[i];
@@ -1597,80 +1626,107 @@ class _KuranScreenState extends State<KuranScreen> {
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            if (a.noInSurah == 1) ...[
-              _buildSurahBanner(a.surahNo),
-              if (a.surahNo != 1 && a.surahNo != 9) _buildBasmalaBanner(),
-            ],
-            InkWell(
-              onTap: () => _startAudioFromAyah(a, page),
-              borderRadius: BorderRadius.circular(12),
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 12),
+            if (a.noInSurah == 1)
+              Container(
+                margin: const EdgeInsets.only(bottom: 12),
+                padding:
+                    const EdgeInsets.symmetric(vertical: 10, horizontal: 12),
                 decoration: BoxDecoration(
-                  color: isHighlighted
-                      ? _accentColor.withValues(alpha: 0.08)
-                      : Colors.transparent,
+                  color: _cardColor.withValues(alpha: 0.75),
                   borderRadius: BorderRadius.circular(12),
+                  border:
+                      Border.all(color: _accentColor.withValues(alpha: 0.35)),
                 ),
                 child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    Directionality(
-                      textDirection: TextDirection.rtl,
-                      child: Row(
-                        crossAxisAlignment: CrossAxisAlignment.center,
-                        children: [
-                          Expanded(
-                            child: Text.rich(
-                              TextSpan(
-                                children: _buildColoredArabicSpans(
-                                  a.arabic,
-                                  size: _arabicSize,
-                                  height: 1.95,
-                                ),
-                              ),
-                              textAlign: TextAlign.right,
-                            ),
-                          ),
-                          const SizedBox(width: 8),
-                          _buildAyahRozet(
-                            a.noInSurah,
-                            isHighlighted,
-                            () => _startAudioFromAyah(a, page),
-                          ),
-                        ],
+                    Text(
+                      '${a.surahName} Sûresi',
+                      style: _s.getLatinStyle(
+                        size: 14.5,
+                        weight: FontWeight.w700,
+                        color: _accentColor,
                       ),
                     ),
-                    if (a.turkish.isNotEmpty) ...[
-                      const SizedBox(height: 8),
-                      Text.rich(
-                        TextSpan(
-                          children: [
-                            TextSpan(
-                              text: '${a.noInSurah}. ',
-                              style: _s.getLatinStyle(
-                                size: 15,
-                                weight: FontWeight.w700,
-                                color: _textColor,
-                              ),
-                            ),
-                            TextSpan(
-                              text: a.turkish,
-                              style: _s.getLatinStyle(
-                                size: 14.5,
-                                height: 1.55,
-                                color: _textColor.withValues(alpha: 0.85),
-                              ),
-                            ),
-                          ],
+                    if (a.surahNo != 1 && a.surahNo != 9) ...[
+                      const SizedBox(height: 4),
+                      Text(
+                        'بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ',
+                        textDirection: TextDirection.rtl,
+                        style: _bilgisayarHatStyle(
+                          size: (_arabicSize - 2).clamp(18, 28),
+                          height: 1.7,
+                          color: _textColor,
                         ),
                       ),
                     ],
                   ],
                 ),
               ),
+            Container(
+              margin: const EdgeInsets.only(bottom: 12),
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                color: isHighlighted
+                    ? _accentColor.withValues(alpha: 0.09)
+                    : _cardColor.withValues(alpha: 0.45),
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(
+                  color: isHighlighted ? _accentColor : _borderColor,
+                ),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Text(
+                        '${a.surahName} • ${a.noInSurah}',
+                        style: _s.getLatinStyle(
+                          size: 12.5,
+                          weight: FontWeight.w700,
+                          color: _accentColor,
+                        ),
+                      ),
+                      IconButton(
+                        constraints: const BoxConstraints(),
+                        padding: EdgeInsets.zero,
+                        icon: Icon(
+                          isHighlighted
+                              ? Icons.volume_up_rounded
+                              : Icons.play_circle_outline,
+                          color: _accentColor,
+                          size: 22,
+                        ),
+                        onPressed: () => _startAudioFromAyah(a, page),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    a.arabic,
+                    textAlign: TextAlign.right,
+                    textDirection: TextDirection.rtl,
+                    style: _bilgisayarHatStyle(
+                      size: _arabicSize,
+                      height: 2.0,
+                      color: _textColor,
+                    ),
+                  ),
+                  if (a.turkish.isNotEmpty) ...[
+                    const SizedBox(height: 8),
+                    Text(
+                      a.turkish,
+                      style: _s.getLatinStyle(
+                        size: 14.5,
+                        height: 1.55,
+                        color: _mutedColor,
+                      ),
+                    ),
+                  ],
+                ],
+              ),
             ),
-            Divider(height: 1, color: _borderColor.withValues(alpha: 0.7)),
           ],
         );
       },
@@ -1745,7 +1801,8 @@ class _KuranScreenState extends State<KuranScreen> {
                             ),
                             child: Icon(Icons.menu_book_outlined,
                                 size: 18,
-                                color: !_isDinamik ? _accentColor : _mutedColor),
+                                color:
+                                    !_isDinamik ? _accentColor : _mutedColor),
                           ),
                         ),
                         GestureDetector(
@@ -1757,8 +1814,7 @@ class _KuranScreenState extends State<KuranScreen> {
                             padding: const EdgeInsets.symmetric(
                                 horizontal: 9, vertical: 5),
                             decoration: BoxDecoration(
-                              color:
-                                  _isDinamik ? _bgColor : Colors.transparent,
+                              color: _isDinamik ? _bgColor : Colors.transparent,
                               borderRadius: BorderRadius.circular(9),
                             ),
                             child: Icon(Icons.article_outlined,
@@ -1790,6 +1846,9 @@ class _KuranScreenState extends State<KuranScreen> {
                 onPageChanged: _onPageChanged,
                 itemBuilder: (_, idx) {
                   final p = idx + 1;
+                  if (!_isDinamik) {
+                    return _buildMushafPage(p);
+                  }
                   final ayahs = _pageCache[p];
                   if (ayahs == null) {
                     _fetchPage(p);
@@ -1797,9 +1856,7 @@ class _KuranScreenState extends State<KuranScreen> {
                       child: CircularProgressIndicator(color: _accentColor),
                     );
                   }
-                  return _isDinamik
-                      ? _buildDinamikPage(p, ayahs)
-                      : _buildMushafPage(p, ayahs);
+                  return _buildDinamikPage(p, ayahs);
                 },
               ),
             ),
@@ -1929,41 +1986,4 @@ class _KuranScreenState extends State<KuranScreen> {
       ),
     );
   }
-}
-
-class _ScallopedRosettePainter extends CustomPainter {
-  final Color color;
-  const _ScallopedRosettePainter({required this.color});
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final paint = Paint()
-      ..color = color
-      ..style = PaintingStyle.fill;
-
-    final cx = size.width / 2;
-    final cy = size.height / 2;
-    final outerR = size.width / 2;
-    final innerR = outerR * 0.80;
-    const lobes = 10;
-
-    final path = Path();
-    for (int i = 0; i < lobes * 2; i++) {
-      final angle = (i * math.pi) / lobes - math.pi / 2;
-      final r = i.isEven ? outerR : innerR;
-      final x = cx + r * math.cos(angle);
-      final y = cy + r * math.sin(angle);
-      if (i == 0) {
-        path.moveTo(x, y);
-      } else {
-        path.lineTo(x, y);
-      }
-    }
-    path.close();
-    canvas.drawPath(path, paint);
-  }
-
-  @override
-  bool shouldRepaint(covariant _ScallopedRosettePainter oldDelegate) =>
-      oldDelegate.color != color;
 }
