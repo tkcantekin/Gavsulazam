@@ -30,11 +30,12 @@ class NamazSurahInfo {
     this.sureNote,
   });
 
-  String get ayetLabel {
-    final base = startAyet != null && endAyet != null
-        ? '$startAyet-$endAyet. Âyet ($ayetCount Âyet)'
-        : '$ayetCount Âyet';
-    return sureNote != null ? '$sureNote • $base' : base;
+  String get shortSubtitle {
+    final sNo = sureNote != null ? '$id. Sûre ($sureNote)' : '$id. Sûre';
+    if (startAyet != null && endAyet != null) {
+      return '$sNo • $startAyet-$endAyet. Âyet';
+    }
+    return sNo;
   }
 }
 
@@ -54,7 +55,7 @@ class NamazVerse {
 
 const List<NamazSurahInfo> namazSureleriListesi = [
   NamazSurahInfo(key: '1', id: 1, name: 'Fâtiha Sûresi', ayetCount: 7, revelation: 'Mekkî', page: 1, juz: 1),
-  NamazSurahInfo(key: '2_285_286', id: 2, name: 'Âmenerrasûlü', ayetCount: 2, revelation: 'Medenî', page: 49, juz: 3, startAyet: 285, endAyet: 286, sureNote: 'Bakara Sûresi'),
+  NamazSurahInfo(key: '2_285_286', id: 2, name: 'Âmenerrasûlü', ayetCount: 2, revelation: 'Medenî', page: 49, juz: 3, startAyet: 285, endAyet: 286, sureNote: 'Bakara'),
   NamazSurahInfo(key: '3_18_19', id: 3, name: 'Âl-i İmrân Sûresi', ayetCount: 2, revelation: 'Medenî', page: 52, juz: 3, startAyet: 18, endAyet: 19),
   NamazSurahInfo(key: '9_128_129', id: 9, name: 'Tevbe Sûresi', ayetCount: 2, revelation: 'Medenî', page: 207, juz: 11, startAyet: 128, endAyet: 129),
   NamazSurahInfo(key: '36', id: 36, name: 'Yâsîn Sûresi', ayetCount: 83, revelation: 'Mekkî', page: 440, juz: 22),
@@ -470,7 +471,7 @@ class _NamazSureleriEkraniState extends State<NamazSureleriEkrani>
                     ),
                     const SizedBox(height: 2),
                     Text(
-                      'Sayfa ${_lastSurah.page} • ${_lastSurah.juz}. Cüz • $_lastTimeAgo',
+                      '${_lastSurah.shortSubtitle} • $_lastTimeAgo',
                       style: s.getLatinStyle(
                         size: 12.5,
                         color: Colors.white70,
@@ -638,7 +639,7 @@ class _NamazSureleriEkraniState extends State<NamazSureleriEkrani>
                       ),
                       const SizedBox(height: 2),
                       Text(
-                        '${surah.ayetLabel} • ${surah.revelation} • Sayfa ${surah.page}',
+                        surah.shortSubtitle,
                         style: s.getLatinStyle(
                           size: 12.5,
                           color: s.textSecondary,
@@ -749,25 +750,16 @@ class _NamazSureOkumaEkraniState extends State<NamazSureOkumaEkrani> {
   }
 
   String _stripLeadingBesmele(String arabic, int surahId, int verseNum) {
-    var out = arabic.trim();
+    var out = arabic.trim().replaceAll('\uFEFF', '');
     if (surahId == 1 || verseNum != 1) return out;
-    const besmeleVariants = [
-      'بِسْمِ اللَّهِ الرَّحْمَنِ الرَّحِيمِ',
-      'بِسْمِ اللّٰهِ الرَّحْمٰنِ الرَّحِيمِ',
-      'بِسْمِ ٱللَّهِ ٱلرَّحْمَـٰنِ ٱلرَّحِيمِ',
-    ];
-    for (final b in besmeleVariants) {
-      if (out.startsWith(b)) {
-        out = out.substring(b.length).trim();
-        break;
-      }
-    }
-    out = out
-        .replaceFirst(
-          RegExp(r'^بِسْمِ\s+\S+\s+الرَّحْ[^\s]+\s+الرَّحِيمِ\s*'),
-          '',
-        )
+    final plain = out
+        .replaceAll(RegExp(r'[\u064B-\u065F\u0670\u06D6-\u06ED]'), '')
+        .replaceAll(RegExp(r'\s+'), ' ')
         .trim();
+    if (plain.startsWith('بسم الله الرحمن الرحيم') ||
+        plain.startsWith('بسم ٱلله ٱلرحمن ٱلرحيم')) {
+      out = out.replaceFirst(RegExp(r'^\s*\S+\s+\S+\s+\S+\s+\S+\s*'), '').trim();
+    }
     return out;
   }
 
@@ -886,7 +878,8 @@ class _NamazSureOkumaEkraniState extends State<NamazSureOkumaEkrani> {
     await prefs.remove('namaz_sure_cache_v3_${surah.key}');
     await prefs.remove('namaz_sure_cache_v4_${surah.key}');
     await prefs.remove('namaz_sure_cache_v5_${surah.key}');
-    final cacheKey = 'namaz_sure_cache_v6_${surah.key}';
+    await prefs.remove('namaz_sure_cache_v6_${surah.key}');
+    final cacheKey = 'namaz_sure_cache_v7_${surah.key}';
     final cached = prefs.getString(cacheKey);
     if (cached != null) {
       final list = _decodeVerses(cached, surah.id);
@@ -1116,7 +1109,7 @@ class _NamazSureOkumaEkraniState extends State<NamazSureOkumaEkrani> {
               ),
             ),
             Text(
-              '${_currentSurah.id}. Sûre • ${_currentSurah.ayetLabel} • ${_currentSurah.revelation}',
+              _currentSurah.shortSubtitle,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: s.getLatinStyle(size: 11.5, color: Colors.white70),
