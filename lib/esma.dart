@@ -38,7 +38,16 @@ class _EsmaListeEkraniState extends State<EsmaListeEkrani> {
   @override
   void initState() {
     super.initState();
-    _items = List<EsmaModel>.from(widget.items);
+    _items = widget.is1001Esma
+        ? widget.items
+            .map((e) => EsmaModel(
+                  sira: e.sira,
+                  arapca: e.arapca,
+                  turkce: _formatEsmaTitle(e.turkce),
+                  anlam: e.anlam,
+                ))
+            .toList()
+        : List<EsmaModel>.from(widget.items);
     _loadBookmark();
     if (widget.is1001Esma) {
       _loadOrFetch1001Esma();
@@ -63,9 +72,10 @@ class _EsmaListeEkraniState extends State<EsmaListeEkrani> {
   Future<void> _loadOrFetch1001Esma({bool forceRefresh = false}) async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.remove('esma_1001_full_cache_v1');
+    await prefs.remove('esma_1001_full_cache_v2');
 
     if (!forceRefresh) {
-      final cachedRaw = prefs.getString('esma_1001_full_cache_v2');
+      final cachedRaw = prefs.getString('esma_1001_full_cache_v3');
       if (cachedRaw != null) {
         final decoded = _decodeCachedList(cachedRaw);
         if (decoded.length > 200) {
@@ -92,7 +102,7 @@ class _EsmaListeEkraniState extends State<EsmaListeEkrani> {
                     'anlam': e.anlam,
                   })
               .toList());
-          await prefs.setString('esma_1001_full_cache_v2', encoded);
+          await prefs.setString('esma_1001_full_cache_v3', encoded);
           if (mounted) setState(() => _items = parsed);
         }
       }
@@ -109,7 +119,7 @@ class _EsmaListeEkraniState extends State<EsmaListeEkrani> {
           .map((e) => EsmaModel(
                 sira: (e['sira'] as int?) ?? 1,
                 arapca: (e['arapca'] ?? '').toString(),
-                turkce: (e['turkce'] ?? '').toString(),
+                turkce: _formatEsmaTitle((e['turkce'] ?? '').toString()),
                 anlam: (e['anlam'] ?? '').toString(),
               ))
           .toList();
@@ -118,13 +128,52 @@ class _EsmaListeEkraniState extends State<EsmaListeEkrani> {
     }
   }
 
-  String _turkishUpper(String input) {
-    return input.replaceAll('i', 'İ').replaceAll('ı', 'I').toUpperCase();
+  String _turkishLower(String input) {
+    return input.replaceAll('İ', 'i').replaceAll('I', 'ı').toLowerCase();
+  }
+
+  String _turkishUpperChar(String ch) {
+    if (ch == 'i') return 'İ';
+    if (ch == 'ı') return 'I';
+    return ch.toUpperCase();
+  }
+
+  String _formatEsmaTitle(String input) {
+    final lower = _turkishLower(input.trim()).replaceAll(RegExp(r'\s+'), ' ');
+    if (lower.isEmpty) return '';
+
+    final buf = StringBuffer();
+    bool capNext = true;
+    bool afterApostropheInWord = false;
+
+    for (int i = 0; i < lower.length; i++) {
+      final ch = lower[i];
+      if (ch == ' ' || ch == '-') {
+        buf.write(ch);
+        capNext = true;
+        afterApostropheInWord = false;
+      } else if (ch == '\'' || ch == '’' || ch == '‘') {
+        buf.write(ch);
+        if (!capNext) {
+          afterApostropheInWord = true;
+        }
+      } else {
+        if (capNext && !afterApostropheInWord) {
+          buf.write(_turkishUpperChar(ch));
+          capNext = false;
+        } else {
+          buf.write(ch);
+          capNext = false;
+        }
+        afterApostropheInWord = false;
+      }
+    }
+    return buf.toString();
   }
 
   bool _isRefrainOrIntro(String tr, String ar, String mn) {
-    final lt = tr.toLowerCase().trim();
-    final lm = mn.toLowerCase().trim();
+    final lt = _turkishLower(tr).trim();
+    final lm = _turkishLower(mn).trim();
     final la = ar.trim();
 
     if (lt.startsWith('yâ ') ||
@@ -183,16 +232,13 @@ class _EsmaListeEkraniState extends State<EsmaListeEkrani> {
             node['meal'] ??
             node['tr'];
 
-        // 1) Bâb içindeki paralel listeler (arabic: [...], transliteration: [...], turkish_translation: [...])
         if (arRaw is List) {
           final trList = trRaw is List ? trRaw : const [];
           final mnList = mnRaw is List ? mnRaw : const [];
           for (int i = 0; i < arRaw.length; i++) {
             final aVal = arRaw[i].toString().trim();
-            final tVal =
-                i < trList.length ? trList[i].toString().trim() : '';
-            final mVal =
-                i < mnList.length ? mnList[i].toString().trim() : '';
+            final tVal = i < trList.length ? trList[i].toString().trim() : '';
+            final mVal = i < mnList.length ? mnList[i].toString().trim() : '';
             if (aVal.isNotEmpty || tVal.isNotEmpty) {
               rawEntries.add({'ar': aVal, 'tr': tVal, 'mn': mVal});
             }
@@ -200,7 +246,6 @@ class _EsmaListeEkraniState extends State<EsmaListeEkrani> {
           return;
         }
 
-        // 2) Tekil esma objesi (arRaw ve trRaw String ise)
         if (arRaw is String && (trRaw is String || mnRaw is String)) {
           final aVal = arRaw.trim();
           final tVal = trRaw is String ? trRaw.trim() : '';
@@ -211,7 +256,6 @@ class _EsmaListeEkraniState extends State<EsmaListeEkrani> {
           }
         }
 
-        // 3) Alt liste veya map alanlarını gez
         for (final v in node.values) {
           if (v is List || v is Map) extractNode(v);
         }
@@ -231,16 +275,18 @@ class _EsmaListeEkraniState extends State<EsmaListeEkrani> {
       final cleanTr = tr
           .replaceAll(RegExp(r'^\d+[.\)]\s*'), '')
           .replaceAll(RegExp(r'[,،]+$'), '')
+          .replaceAll(RegExp(r'\s+'), ' ')
           .trim();
       final cleanMn = mn
           .replaceAll(RegExp(r'^\d+[.\)]\s*'), '')
           .replaceAll(RegExp(r'[,،]+$'), '')
+          .replaceAll(RegExp(r'\s+'), ' ')
           .trim();
 
       result.add(EsmaModel(
         sira: result.length + 1,
         arapca: ar,
-        turkce: _turkishUpper(cleanTr),
+        turkce: _formatEsmaTitle(cleanTr),
         anlam: cleanMn,
       ));
     }
@@ -274,7 +320,7 @@ class _EsmaListeEkraniState extends State<EsmaListeEkrani> {
     final idx = _items.indexWhere((e) => e.sira == _bookmarkedSira);
     if (idx < 0 || !_scrollCtrl.hasClients) return;
 
-    final estimatedOffset = idx * (widget.yanYanaDuzen ? 92.0 : 126.0);
+    final estimatedOffset = idx * (widget.yanYanaDuzen ? 92.0 : 102.0);
     final maxScroll = _scrollCtrl.position.maxScrollExtent;
     _scrollCtrl.animateTo(
       estimatedOffset.clamp(0.0, maxScroll),
@@ -286,12 +332,12 @@ class _EsmaListeEkraniState extends State<EsmaListeEkrani> {
   @override
   Widget build(BuildContext context) {
     final s = widget.settings;
-    final q = _query.trim().toLowerCase();
+    final q = _turkishLower(_query.trim());
     final filtered = q.isEmpty
         ? _items
         : _items.where((e) {
-            return e.turkce.toLowerCase().contains(q) ||
-                e.anlam.toLowerCase().contains(q) ||
+            return _turkishLower(e.turkce).contains(q) ||
+                _turkishLower(e.anlam).contains(q) ||
                 e.arapca.contains(q) ||
                 '${e.sira}' == q;
           }).toList();
@@ -503,30 +549,108 @@ class _EsmaListeEkraniState extends State<EsmaListeEkrani> {
   }
 
   Widget _build1001EsmaRow(AppSettings s, EsmaModel item, bool isMarked) {
+    final arabicSize = (s.arabicFontSize - 6).clamp(18.0, 24.0);
+    final isLongDua = item.arapca.length > 55 || item.turkce.length > 75;
+
+    if (isLongDua) {
+      return Container(
+        color: isMarked
+            ? s.primaryColor.withValues(alpha: 0.08)
+            : s.cardColor,
+        padding: const EdgeInsets.fromLTRB(16, 14, 12, 16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              mainAxisAlignment: MainAxisAlignment.end,
+              children: [
+                Text(
+                  '${item.sira}',
+                  style: s.getLatinStyle(
+                    size: 14,
+                    weight: FontWeight.w600,
+                    color: s.textSecondary,
+                  ),
+                ),
+                const SizedBox(width: 4),
+                IconButton(
+                  constraints:
+                      const BoxConstraints(minWidth: 36, minHeight: 36),
+                  padding: EdgeInsets.zero,
+                  tooltip:
+                      isMarked ? 'İşareti Kaldır' : 'Kaldığım Yer İşaretle',
+                  icon: Icon(
+                    isMarked ? Icons.bookmark : Icons.bookmark_border,
+                    color: isMarked ? s.primaryColor : const Color(0xFF9E9E9E),
+                  ),
+                  onPressed: () => _toggleBookmark(item.sira),
+                ),
+              ],
+            ),
+            if (item.arapca.isNotEmpty) ...[
+              const SizedBox(height: 4),
+              Text(
+                item.arapca,
+                textAlign: TextAlign.right,
+                textDirection: TextDirection.rtl,
+                style: s.getArabicStyle(size: arabicSize + 1, height: 1.95),
+              ),
+            ],
+            const SizedBox(height: 10),
+            Text(
+              item.turkce,
+              style: s.getLatinStyle(
+                size: s.latinFontSize + 0.5,
+                weight: FontWeight.w700,
+                color: s.primaryColor,
+                height: 1.4,
+              ),
+            ),
+            if (item.anlam.isNotEmpty) ...[
+              const SizedBox(height: 6),
+              Text(
+                item.anlam,
+                style: s.getLatinStyle(
+                  size: s.latinFontSize - 1,
+                  color: s.textSecondary,
+                  height: 1.45,
+                ),
+              ),
+            ],
+          ],
+        ),
+      );
+    }
+
     return Container(
       color: isMarked
           ? s.primaryColor.withValues(alpha: 0.08)
           : s.cardColor,
-      padding: const EdgeInsets.fromLTRB(16, 14, 8, 14),
+      padding: const EdgeInsets.fromLTRB(14, 14, 10, 14),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.center,
         children: [
+          SizedBox(
+            width: 112,
+            child: Text(
+              item.arapca,
+              textAlign: TextAlign.center,
+              textDirection: TextDirection.rtl,
+              style: s.getArabicStyle(size: arabicSize, height: 1.85),
+            ),
+          ),
+          const SizedBox(width: 12),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  item.arapca,
-                  textDirection: TextDirection.rtl,
-                  style: s.getArabicStyle(size: s.arabicFontSize, height: 1.6),
-                ),
-                const SizedBox(height: 4),
-                Text(
                   item.turkce,
                   style: s.getLatinStyle(
-                    size: s.latinFontSize + 2,
+                    size: s.latinFontSize + 1,
                     weight: FontWeight.w700,
                     color: s.primaryColor,
+                    height: 1.3,
                   ),
                 ),
                 if (item.anlam.isNotEmpty) ...[
@@ -536,22 +660,25 @@ class _EsmaListeEkraniState extends State<EsmaListeEkrani> {
                     style: s.getLatinStyle(
                       size: s.latinFontSize - 1,
                       color: s.textSecondary,
+                      height: 1.35,
                     ),
                   ),
                 ],
               ],
             ),
           ),
-          const SizedBox(width: 8),
+          const SizedBox(width: 6),
           Text(
             '${item.sira}',
             style: s.getLatinStyle(
-              size: 14.5,
+              size: 14,
               weight: FontWeight.w600,
               color: s.textSecondary,
             ),
           ),
           IconButton(
+            constraints: const BoxConstraints(minWidth: 36, minHeight: 36),
+            padding: EdgeInsets.zero,
             tooltip: isMarked ? 'İşareti Kaldır' : 'Kaldığım Yer İşaretle',
             icon: Icon(
               isMarked ? Icons.bookmark : Icons.bookmark_border,
