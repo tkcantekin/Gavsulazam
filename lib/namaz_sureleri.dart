@@ -725,8 +725,17 @@ class _NamazSureOkumaEkraniState extends State<NamazSureOkumaEkrani> {
     _loadSurah(_currentSurah);
   }
 
-  String _cleanTurkishOkunus(String raw) {
-    return raw
+  String _turkishLower(String input) =>
+      input.replaceAll('İ', 'i').replaceAll('I', 'ı').toLowerCase();
+
+  String _turkishUpperChar(String ch) {
+    if (ch == 'i') return 'İ';
+    if (ch == 'ı') return 'I';
+    return ch.toUpperCase();
+  }
+
+  String _formatTurkishOkunus(String raw) {
+    var t = raw
         .replaceAll('ḳ', 'k')
         .replaceAll('Ḳ', 'K')
         .replaceAll('ṣ', 's')
@@ -749,8 +758,58 @@ class _NamazSureOkumaEkraniState extends State<NamazSureOkumaEkrani> {
         .replaceAll('S̱', 'S')
         .replaceAll('ʿ', '\'')
         .replaceAll('ʾ', '\'')
-        .replaceAll(RegExp(r'[\u0323\u0331\u032E]'), '')
-        .trim();
+        .replaceAll('`', '\'')
+        .replaceAll('’', '\'')
+        .replaceAll('‘', '\'')
+        .replaceAll(RegExp(r'[\u0323\u0331\u032E]'), '');
+
+    t = _turkishLower(t).replaceAll(RegExp(r'\s+'), ' ').trim();
+    if (t.isEmpty) return '';
+
+    t = t.replaceAll(RegExp(r"(^|\s)'"), r'$1');
+    t = t.replaceAll('-llâh', 'llâh');
+    t = t.replaceAll('-llez', 'llez');
+    t = t.replaceAll('-llet', 'llet');
+    t = t.replaceAllMapped(
+      RegExp(r"-l[-']?([a-zâîûğşçöüı])"),
+      (m) => "'l-${m.group(1)}",
+    );
+    t = t.replaceAllMapped(
+      RegExp(r'(^|\s)el(melik|hamd|kuddûs|azîz|hakîm|kebîr|kâri|tebb|mülk|kâfir)'),
+      (m) => '${m.group(1)}el-${m.group(2)}',
+    );
+    t = t.replaceAllMapped(
+      RegExp(r'-([rnsztşd])\1-?([a-zâîûğşçöüı])'),
+      (m) => "'${m.group(1)}-${m.group(1)}${m.group(2)}",
+    );
+
+    final buf = StringBuffer();
+    bool capNext = true;
+    bool afterApostropheInWord = false;
+
+    for (int i = 0; i < t.length; i++) {
+      final ch = t[i];
+      if (ch == ' ' || ch == '-') {
+        buf.write(ch);
+        capNext = true;
+        afterApostropheInWord = false;
+      } else if (ch == '\'') {
+        buf.write(ch);
+        if (!capNext) {
+          afterApostropheInWord = true;
+        }
+      } else {
+        if (capNext && !afterApostropheInWord) {
+          buf.write(_turkishUpperChar(ch));
+          capNext = false;
+        } else {
+          buf.write(ch);
+          capNext = false;
+        }
+        afterApostropheInWord = false;
+      }
+    }
+    return buf.toString();
   }
 
   Future<void> _loadSurah(NamazSurahInfo surah) async {
@@ -772,7 +831,8 @@ class _NamazSureOkumaEkraniState extends State<NamazSureOkumaEkrani> {
 
     final prefs = await SharedPreferences.getInstance();
     await prefs.remove('namaz_sure_cache_v2_${surah.key}');
-    final cacheKey = 'namaz_sure_cache_v3_${surah.key}';
+    await prefs.remove('namaz_sure_cache_v3_${surah.key}');
+    final cacheKey = 'namaz_sure_cache_v4_${surah.key}';
     final cached = prefs.getString(cacheKey);
     if (cached != null) {
       final list = _decodeVerses(cached);
@@ -808,7 +868,7 @@ class _NamazSureOkumaEkraniState extends State<NamazSureOkumaEkrani> {
                 number: (ar['numberInSurah'] as int?) ?? (i + 1),
                 arabic: (ar['text'] ?? '').toString().trim(),
                 transcription: ok != null
-                    ? _cleanTurkishOkunus((ok['text'] ?? '').toString())
+                    ? _formatTurkishOkunus((ok['text'] ?? '').toString())
                     : '',
                 meal: tr != null
                     ? (tr['text'] ?? '')
@@ -864,7 +924,7 @@ class _NamazSureOkumaEkraniState extends State<NamazSureOkumaEkrani> {
           .map((e) => NamazVerse(
                 number: (e['n'] as int?) ?? 1,
                 arabic: (e['a'] ?? '').toString(),
-                transcription: (e['t'] ?? '').toString(),
+                transcription: _formatTurkishOkunus((e['t'] ?? '').toString()),
                 meal: (e['m'] ?? '').toString(),
               ))
           .toList();
@@ -970,6 +1030,7 @@ class _NamazSureOkumaEkraniState extends State<NamazSureOkumaEkrani> {
   @override
   Widget build(BuildContext context) {
     final s = widget.settings;
+    final arabicSize = (s.arabicFontSize - 4).clamp(19.0, 26.0);
     final currentIdx =
         namazSureleriListesi.indexWhere((e) => e.key == _currentSurah.key);
     final hasPrev = currentIdx > 0;
@@ -986,14 +1047,18 @@ class _NamazSureOkumaEkraniState extends State<NamazSureOkumaEkrani> {
           children: [
             Text(
               _currentSurah.name,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
               style: s.getLatinStyle(
-                size: 17,
+                size: 16,
                 weight: FontWeight.w700,
                 color: Colors.white,
               ),
             ),
             Text(
               '${_currentSurah.id}. Sûre • ${_currentSurah.ayetLabel} • ${_currentSurah.revelation}',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
               style: s.getLatinStyle(size: 11.5, color: Colors.white70),
             ),
           ],
@@ -1089,7 +1154,8 @@ class _NamazSureOkumaEkraniState extends State<NamazSureOkumaEkrani> {
                                 textAlign: TextAlign.center,
                                 textDirection: TextDirection.rtl,
                                 style: s.getArabicStyle(
-                                  size: s.arabicFontSize,
+                                  size: arabicSize,
+                                  height: 1.9,
                                   color: s.primaryColor,
                                 ),
                               ),
@@ -1133,7 +1199,10 @@ class _NamazSureOkumaEkraniState extends State<NamazSureOkumaEkrani> {
                                   v.arabic,
                                   textAlign: TextAlign.right,
                                   textDirection: TextDirection.rtl,
-                                  style: s.getArabicStyle(),
+                                  style: s.getArabicStyle(
+                                    size: arabicSize,
+                                    height: 1.95,
+                                  ),
                                 ),
                                 if (_showOkunus && v.transcription.isNotEmpty) ...[
                                   const SizedBox(height: 10),
@@ -1141,7 +1210,7 @@ class _NamazSureOkumaEkraniState extends State<NamazSureOkumaEkrani> {
                                     v.transcription,
                                     style: s.getLatinStyle(
                                       size: s.latinFontSize + 0.5,
-                                      weight: FontWeight.w600,
+                                      weight: FontWeight.w700,
                                       color: s.primaryColor,
                                       height: 1.4,
                                     ),
@@ -1152,6 +1221,7 @@ class _NamazSureOkumaEkraniState extends State<NamazSureOkumaEkrani> {
                                   Text(
                                     v.meal,
                                     style: s.getLatinStyle(
+                                      size: s.latinFontSize - 0.5,
                                       color: s.textSecondary,
                                       height: 1.45,
                                     ),
