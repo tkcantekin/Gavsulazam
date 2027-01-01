@@ -996,7 +996,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   borderRadius: BorderRadius.circular(4),
                 ),
               ),
-              const SizedBox(width: 12),
+              const SizedBox(width: 10),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -1004,25 +1004,25 @@ class _HomeScreenState extends State<HomeScreen> {
                     Text(
                       'Namaz Sûreleri',
                       style: s.getLatinStyle(
-                        size: 21,
-                        weight: FontWeight.w800,
+                        size: 15,
+                        weight: FontWeight.w700,
                         color: s.textPrimary,
                       ),
                     ),
-                    const SizedBox(height: 5),
+                    const SizedBox(height: 4),
                     Text(
                       '“İşte bu Kur’an, insanlar için bir açıklama, takvâ sahipleri için bir doğru yol rehberi ve öğüttür.”',
                       style: s.getLatinStyle(
-                        size: 13.5,
+                        size: 13,
                         color: s.textSecondary,
                         height: 1.4,
                       ),
                     ),
-                    const SizedBox(height: 5),
+                    const SizedBox(height: 4),
                     Text(
                       'Âl-i İmrân Sûresi, 138. Âyet',
                       style: s.getLatinStyle(
-                        size: 13.5,
+                        size: 13,
                         weight: FontWeight.w700,
                         color: s.primaryColor,
                       ),
@@ -1033,7 +1033,7 @@ class _HomeScreenState extends State<HomeScreen> {
             ],
           ),
         ),
-        const SizedBox(height: 14),
+        const SizedBox(height: 12),
         Container(
           decoration: BoxDecoration(
             color: s.primaryColor,
@@ -1090,8 +1090,10 @@ class _HomeScreenState extends State<HomeScreen> {
                             children: [
                               Text(
                                 _lastNamazSurah.name,
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
                                 style: s.getLatinStyle(
-                                  size: 21,
+                                  size: 19,
                                   weight: FontWeight.w800,
                                   color: Colors.white,
                                 ),
@@ -1145,7 +1147,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     child: _greenCardAction(
                       s: s,
                       icon: Icons.bookmark_border_rounded,
-                      label: 'Okumalarım',
+                      label: 'Okumalar',
                       onTap: () => _openNamazSureleri(initialTab: 1),
                     ),
                   ),
@@ -1265,19 +1267,21 @@ class _HomeScreenState extends State<HomeScreen> {
     return InkWell(
       onTap: onTap,
       child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 12),
+        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 12),
         child: Row(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(icon, color: s.secondaryColor, size: 18),
-            const SizedBox(width: 6),
+            Icon(icon, color: s.secondaryColor, size: 16.5),
+            const SizedBox(width: 5),
             Flexible(
               child: Text(
                 label,
+                textAlign: TextAlign.center,
                 maxLines: 1,
+                softWrap: false,
                 overflow: TextOverflow.ellipsis,
                 style: s.getLatinStyle(
-                  size: 13,
+                  size: 12.5,
                   weight: FontWeight.w600,
                   color: Colors.white,
                 ),
