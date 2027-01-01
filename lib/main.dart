@@ -18,6 +18,7 @@ import 'okuyucu.dart';
 import 'kutuphane.dart';
 import 'esma_veri.dart';
 import 'esma.dart';
+import 'namaz_sureleri.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -328,11 +329,14 @@ class _HomeScreenState extends State<HomeScreen> {
   String _nextPrayer = 'Öğle';
   String _remainingText = '--:--:--';
   int _lastNotifiedMinute = -1;
+  NamazSurahInfo _lastNamazSurah = namazSureleriListesi.first;
+  String _lastNamazTimeAgo = 'Başla';
   Timer? _timer;
 
   @override
   void initState() {
     super.initState();
+    _loadLastNamazSurah();
     _fetchPrayerTimes();
     _timer = Timer.periodic(const Duration(seconds: 1), (_) {
       _updateNextPrayer();
@@ -343,6 +347,16 @@ class _HomeScreenState extends State<HomeScreen> {
   void dispose() {
     _timer?.cancel();
     super.dispose();
+  }
+
+  Future<void> _loadLastNamazSurah() async {
+    final last = await NamazSureleriStorage.getLastSurah();
+    if (mounted) {
+      setState(() {
+        _lastNamazSurah = last.surah;
+        _lastNamazTimeAgo = last.timeAgo;
+      });
+    }
   }
 
   Future<void> _fetchPrayerTimes() async {
@@ -743,6 +757,32 @@ class _HomeScreenState extends State<HomeScreen> {
     await _fetchPrayerTimes();
   }
 
+  Future<void> _openNamazSureleri({int initialTab = 0}) async {
+    await Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => NamazSureleriEkrani(
+          settings: widget.settings,
+          initialTab: initialTab,
+        ),
+      ),
+    );
+    _loadLastNamazSurah();
+  }
+
+  Future<void> _openLastNamazSurah() async {
+    await Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => NamazSureOkumaEkrani(
+          settings: widget.settings,
+          surah: _lastNamazSurah,
+        ),
+      ),
+    );
+    _loadLastNamazSurah();
+  }
+
   @override
   Widget build(BuildContext context) {
     final s = widget.settings;
@@ -942,7 +982,205 @@ class _HomeScreenState extends State<HomeScreen> {
             ],
           ),
         ),
-        const SizedBox(height: 16),
+        const SizedBox(height: 18),
+
+        // NAMAZ SÛRELERİ BAŞLIK + ÂYET + YEŞİL KART
+        IntrinsicHeight(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Container(
+                width: 4,
+                decoration: BoxDecoration(
+                  color: s.primaryColor,
+                  borderRadius: BorderRadius.circular(4),
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Namaz Sûreleri',
+                      style: s.getLatinStyle(
+                        size: 21,
+                        weight: FontWeight.w800,
+                        color: s.textPrimary,
+                      ),
+                    ),
+                    const SizedBox(height: 5),
+                    Text(
+                      '“İşte bu Kur’an, insanlar için bir açıklama, takvâ sahipleri için bir doğru yol rehberi ve öğüttür.”',
+                      style: s.getLatinStyle(
+                        size: 13.5,
+                        color: s.textSecondary,
+                        height: 1.4,
+                      ),
+                    ),
+                    const SizedBox(height: 5),
+                    Text(
+                      'Âl-i İmrân Sûresi, 138. Âyet',
+                      style: s.getLatinStyle(
+                        size: 13.5,
+                        weight: FontWeight.w700,
+                        color: s.primaryColor,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 14),
+        Container(
+          decoration: BoxDecoration(
+            color: s.primaryColor,
+            borderRadius: BorderRadius.circular(20),
+            boxShadow: const [
+              BoxShadow(
+                color: Color(0x1F000000),
+                blurRadius: 12,
+                offset: Offset(0, 4),
+              ),
+            ],
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(18, 16, 18, 16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 11, vertical: 5),
+                      decoration: BoxDecoration(
+                        color: Colors.white.withValues(alpha: 0.14),
+                        borderRadius: BorderRadius.circular(20),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            Icons.history_rounded,
+                            size: 14,
+                            color: Colors.white.withValues(alpha: 0.9),
+                          ),
+                          const SizedBox(width: 6),
+                          Text(
+                            'KALDIĞINIZ SÛRE',
+                            style: s.getLatinStyle(
+                              size: 11,
+                              weight: FontWeight.w700,
+                              color: Colors.white,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                _lastNamazSurah.name,
+                                style: s.getLatinStyle(
+                                  size: 21,
+                                  weight: FontWeight.w800,
+                                  color: Colors.white,
+                                ),
+                              ),
+                              const SizedBox(height: 3),
+                              Text(
+                                'Sayfa ${_lastNamazSurah.page} • ${_lastNamazSurah.juz}. Cüz • $_lastNamazTimeAgo',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: s.getLatinStyle(
+                                  size: 13,
+                                  color: Colors.white.withValues(alpha: 0.85),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        InkWell(
+                          onTap: _openLastNamazSurah,
+                          borderRadius: BorderRadius.circular(28),
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 16, vertical: 11),
+                            decoration: BoxDecoration(
+                              color: s.secondaryColor,
+                              borderRadius: BorderRadius.circular(28),
+                            ),
+                            child: Text(
+                              'Devam et →',
+                              style: s.getLatinStyle(
+                                size: 14,
+                                weight: FontWeight.w800,
+                                color: const Color(0xFF1F241E),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+              Container(
+                height: 1,
+                color: Colors.white.withValues(alpha: 0.14),
+              ),
+              Row(
+                children: [
+                  Expanded(
+                    child: _greenCardAction(
+                      s: s,
+                      icon: Icons.bookmark_border_rounded,
+                      label: 'Okumalarım',
+                      onTap: () => _openNamazSureleri(initialTab: 1),
+                    ),
+                  ),
+                  Container(
+                    width: 1,
+                    height: 22,
+                    color: Colors.white.withValues(alpha: 0.18),
+                  ),
+                  Expanded(
+                    child: _greenCardAction(
+                      s: s,
+                      icon: Icons.label_outline_rounded,
+                      label: 'Etiketlerim',
+                      onTap: () => _openNamazSureleri(initialTab: 2),
+                    ),
+                  ),
+                  Container(
+                    width: 1,
+                    height: 22,
+                    color: Colors.white.withValues(alpha: 0.18),
+                  ),
+                  Expanded(
+                    child: _greenCardAction(
+                      s: s,
+                      icon: Icons.article_outlined,
+                      label: 'Fihrist',
+                      onTap: () => _openNamazSureleri(initialTab: 0),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 18),
 
         Text('Bölümler',
             style: s.getLatinStyle(size: 15, weight: FontWeight.w700)),
@@ -1015,6 +1253,39 @@ class _HomeScreenState extends State<HomeScreen> {
           ],
         ),
       ],
+    );
+  }
+
+  Widget _greenCardAction({
+    required AppSettings s,
+    required IconData icon,
+    required String label,
+    required VoidCallback onTap,
+  }) {
+    return InkWell(
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 12),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(icon, color: s.secondaryColor, size: 18),
+            const SizedBox(width: 6),
+            Flexible(
+              child: Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: s.getLatinStyle(
+                  size: 13,
+                  weight: FontWeight.w600,
+                  color: Colors.white,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 
