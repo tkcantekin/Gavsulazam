@@ -16,7 +16,6 @@ import 'ayarlar.dart';
 import 'icerikler.dart';
 import 'okuyucu.dart';
 import 'kutuphane.dart';
-import 'kuran.dart';
 import 'esma_veri.dart';
 import 'esma.dart';
 
@@ -329,13 +328,11 @@ class _HomeScreenState extends State<HomeScreen> {
   String _nextPrayer = 'Öğle';
   String _remainingText = '--:--:--';
   int _lastNotifiedMinute = -1;
-  int _kuranLastPage = 1;
   Timer? _timer;
 
   @override
   void initState() {
     super.initState();
-    _loadKuranLastPage();
     _fetchPrayerTimes();
     _timer = Timer.periodic(const Duration(seconds: 1), (_) {
       _updateNextPrayer();
@@ -346,12 +343,6 @@ class _HomeScreenState extends State<HomeScreen> {
   void dispose() {
     _timer?.cancel();
     super.dispose();
-  }
-
-  Future<void> _loadKuranLastPage() async {
-    final p = await SharedPreferences.getInstance();
-    final page = p.getInt('kuran_last_page') ?? 1;
-    if (mounted) setState(() => _kuranLastPage = page);
   }
 
   Future<void> _fetchPrayerTimes() async {
@@ -951,82 +942,6 @@ class _HomeScreenState extends State<HomeScreen> {
             ],
           ),
         ),
-        const SizedBox(height: 14),
-
-        // KUR'AN-I KERİM KARTI
-        InkWell(
-          onTap: () async {
-            await Navigator.push(
-              context,
-              MaterialPageRoute(builder: (_) => KuranScreen(settings: s)),
-            );
-            _loadKuranLastPage();
-          },
-          borderRadius: BorderRadius.circular(16),
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
-            decoration: BoxDecoration(
-              color: s.cardColor,
-              borderRadius: BorderRadius.circular(16),
-              border: Border.all(
-                color: s.secondaryColor.withValues(alpha: 0.7),
-                width: 1.2,
-              ),
-              boxShadow: const [
-                BoxShadow(
-                  color: Color(0x0A000000),
-                  blurRadius: 8,
-                  offset: Offset(0, 2),
-                ),
-              ],
-            ),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        s.getMenuTitle('kuran'),
-                        style: s.getLatinStyle(
-                          size: 19,
-                          weight: FontWeight.w800,
-                          color: s.primaryColor,
-                        ),
-                      ),
-                      const SizedBox(height: 3),
-                      Text(
-                        'Oku • Dinle',
-                        style: s.getLatinStyle(
-                          size: 13.5,
-                          weight: FontWeight.w600,
-                          color: s.textPrimary,
-                        ),
-                      ),
-                      const SizedBox(height: 3),
-                      Text(
-                        'Kaldığın Sayfa: $_kuranLastPage / 604',
-                        style: s.getLatinStyle(
-                          size: 12,
-                          color: s.textSecondary,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                Container(
-                  padding: const EdgeInsets.all(10),
-                  decoration: BoxDecoration(
-                    color: s.primaryColor.withValues(alpha: 0.1),
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: s.buildMenuIcon('kuran',
-                      color: s.primaryColor, size: 22),
-                ),
-              ],
-            ),
-          ),
-        ),
         const SizedBox(height: 16),
 
         Text('Bölümler',
@@ -1160,7 +1075,6 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 }
 
-// ==================== DUÂ / ZİKİR / SALAVAT EKRANI ====================
 // ==================== DUÂ / ZİKİR / SALAVAT EKRANI ====================
 class DuaZikirSalavatScreen extends StatefulWidget {
   final AppSettings settings;
@@ -1463,6 +1377,7 @@ class _DuaItemTrackerState extends State<_DuaItemTracker> {
   @override
   Widget build(BuildContext context) => widget.child;
 }
+
 // ==================== KENDİN EKLE BÖLÜMÜ ====================
 class KendinEkleScreen extends StatefulWidget {
   final AppSettings settings;
@@ -1745,4 +1660,3 @@ class _KendinEkleScreenState extends State<KendinEkleScreen> {
     );
   }
 }
-// MAIN DOSYASI SONU
