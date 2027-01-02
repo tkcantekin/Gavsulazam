@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:google_fonts/google_fonts.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:geolocator/geolocator.dart';
@@ -858,64 +859,105 @@ class _HomeScreenState extends State<HomeScreen> {
               ),
             ],
           ),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.center,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      mainAxisSize: MainAxisSize.min,
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.center,
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 10, vertical: 4),
-                          decoration: BoxDecoration(
-                            color: s.secondaryColor,
-                            borderRadius: BorderRadius.circular(20),
-                          ),
-                          child: Text(
-                            'Sıradaki Vakit: $_nextPrayer',
-                            style: s.getLatinStyle(
-                              size: 12,
-                              weight: FontWeight.w700,
-                              color: const Color(0xFF2B210E),
+                        Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Flexible(
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(
+                                    horizontal: 10, vertical: 4),
+                                decoration: BoxDecoration(
+                                  color: s.secondaryColor,
+                                  borderRadius: BorderRadius.circular(20),
+                                ),
+                                child: Text(
+                                  'Sıradaki Vakit: $_nextPrayer',
+                                  overflow: TextOverflow.ellipsis,
+                                  style: s.getLatinStyle(
+                                    size: 12,
+                                    weight: FontWeight.w700,
+                                    color: const Color(0xFF2B210E),
+                                  ),
+                                ),
+                              ),
                             ),
-                          ),
+                            if (_loading) ...[
+                              const SizedBox(width: 8),
+                              const SizedBox(
+                                width: 14,
+                                height: 14,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                  color: Colors.white,
+                                ),
+                              ),
+                            ],
+                          ],
                         ),
-                        if (_loading) ...[
-                          const SizedBox(width: 8),
-                          const SizedBox(
-                            width: 14,
-                            height: 14,
-                            child: CircularProgressIndicator(
-                              strokeWidth: 2,
-                              color: Colors.white,
-                            ),
-                          ),
-                        ],
+                        const SizedBox(height: 6),
+                        Text(
+                          'Kalan Süre',
+                          style: s.getLatinStyle(
+                              size: 12.5, color: Colors.white70),
+                        ),
                       ],
                     ),
-                    const SizedBox(height: 12),
-                    Text(
-                      'Kalan Süre',
-                      style: s.getLatinStyle(size: 13, color: Colors.white70),
+                  ),
+                  const SizedBox(width: 8),
+                  Text(
+                    _remainingText,
+                    style: s.getLatinStyle(
+                      size: 26,
+                      weight: FontWeight.w800,
+                      color: Colors.white,
                     ),
-                    Text(
-                      _remainingText,
-                      style: s.getLatinStyle(
-                        size: 30,
-                        weight: FontWeight.w800,
-                        color: Colors.white,
-                      ),
-                    ),
-                  ],
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              Container(
+                height: 1,
+                color: s.secondaryColor.withValues(alpha: 0.28),
+              ),
+              const SizedBox(height: 11),
+              Text(
+                'Risalet',
+                style: GoogleFonts.merriweather(
+                  fontSize: 18,
+                  fontWeight: FontWeight.w700,
+                  color: s.secondaryColor,
+                  letterSpacing: 0.4,
                 ),
               ),
-              const SizedBox(width: 12),
-              _RisaletBadgeLogo(
-                secondaryColor: s.secondaryColor,
+              const SizedBox(height: 5),
+              Text(
+                'Risalet, sözlükte "göndermek, elçi kılmak, elçilik yapmak" anlamındaki Arapça bir kavramdır; İslam düşüncesinde ise Allah\'ın vahiy, emir ve yasaklarını insanlara ulaştırma görevini (peygamberlik / elçilik) ifade eder.',
+                style: s.getLatinStyle(
+                  size: 12,
+                  weight: FontWeight.w400,
+                  color: Colors.white.withValues(alpha: 0.88),
+                  height: 1.45,
+                ),
+              ),
+              const SizedBox(height: 7),
+              Text(
+                '"Gayret bizden, tevfik ve takdir Allah\'tandır."',
+                style: s.getLatinStyle(
+                  size: 11.5,
+                  weight: FontWeight.w300,
+                  color: s.secondaryColor.withValues(alpha: 0.95),
+                  height: 1.35,
+                ).copyWith(fontStyle: FontStyle.italic),
               ),
             ],
           ),
@@ -1322,36 +1364,6 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 }
 
-class _RisaletBadgeLogo extends StatelessWidget {
-  final Color secondaryColor;
-
-  const _RisaletBadgeLogo({required this.secondaryColor});
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      width: 88,
-      height: 88,
-      foregroundDecoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(
-          color: secondaryColor,
-          width: 1.8,
-        ),
-      ),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(18),
-        child: Transform.scale(
-          scale: 1.40,
-          child: Image.asset(
-            'logo.png',
-            fit: BoxFit.cover,
-          ),
-        ),
-      ),
-    );
-  }
-}
 // ==================== DUÂ / ZİKİR / SALAVAT EKRANI ====================
 class DuaZikirSalavatScreen extends StatefulWidget {
   final AppSettings settings;
