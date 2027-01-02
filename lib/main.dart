@@ -3,7 +3,6 @@ import 'dart:convert';
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:google_fonts/google_fonts.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:geolocator/geolocator.dart';
@@ -866,50 +865,39 @@ class _HomeScreenState extends State<HomeScreen> {
                 crossAxisAlignment: CrossAxisAlignment.center,
                 children: [
                   Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
                       children: [
-                        Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Flexible(
-                              child: Container(
-                                padding: const EdgeInsets.symmetric(
-                                    horizontal: 10, vertical: 4),
-                                decoration: BoxDecoration(
-                                  color: s.secondaryColor,
-                                  borderRadius: BorderRadius.circular(20),
-                                ),
-                                child: Text(
-                                  'Sıradaki Vakit: $_nextPrayer',
-                                  overflow: TextOverflow.ellipsis,
-                                  style: s.getLatinStyle(
-                                    size: 12,
-                                    weight: FontWeight.w700,
-                                    color: const Color(0xFF2B210E),
-                                  ),
-                                ),
+                        Flexible(
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 10, vertical: 4),
+                            decoration: BoxDecoration(
+                              color: s.secondaryColor,
+                              borderRadius: BorderRadius.circular(20),
+                            ),
+                            child: Text(
+                              'Sıradaki Vakit: $_nextPrayer',
+                              overflow: TextOverflow.ellipsis,
+                              style: s.getLatinStyle(
+                                size: 12,
+                                weight: FontWeight.w700,
+                                color: const Color(0xFF2B210E),
                               ),
                             ),
-                            if (_loading) ...[
-                              const SizedBox(width: 8),
-                              const SizedBox(
-                                width: 14,
-                                height: 14,
-                                child: CircularProgressIndicator(
-                                  strokeWidth: 2,
-                                  color: Colors.white,
-                                ),
-                              ),
-                            ],
-                          ],
+                          ),
                         ),
-                        const SizedBox(height: 6),
-                        Text(
-                          'Kalan Süre',
-                          style: s.getLatinStyle(
-                              size: 12.5, color: Colors.white70),
-                        ),
+                        if (_loading) ...[
+                          const SizedBox(width: 8),
+                          const SizedBox(
+                            width: 14,
+                            height: 14,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              color: Colors.white,
+                            ),
+                          ),
+                        ],
                       ],
                     ),
                   ),
@@ -932,11 +920,10 @@ class _HomeScreenState extends State<HomeScreen> {
               const SizedBox(height: 11),
               Text(
                 'Risalet',
-                style: GoogleFonts.merriweather(
-                  fontSize: 18,
-                  fontWeight: FontWeight.w700,
+                style: s.getLatinStyle(
+                  size: 18,
+                  weight: FontWeight.w700,
                   color: s.secondaryColor,
-                  letterSpacing: 0.4,
                 ),
               ),
               const SizedBox(height: 5),
@@ -1022,7 +1009,7 @@ class _HomeScreenState extends State<HomeScreen> {
         ),
         const SizedBox(height: 18),
 
-        // NAMAZ SÛRELERİ BAŞLIK + ÂYET + YEŞİL KART
+        // ÂYET (ÜSTTE KENDİ BAŞINA AYRI)
         IntrinsicHeight(
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1039,15 +1026,6 @@ class _HomeScreenState extends State<HomeScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      'Namaz Sûreleri',
-                      style: s.getLatinStyle(
-                        size: 15,
-                        weight: FontWeight.w700,
-                        color: s.textPrimary,
-                      ),
-                    ),
-                    const SizedBox(height: 4),
                     Text(
                       '“İşte bu Kur’an, insanlar için bir açıklama, takvâ sahipleri için bir doğru yol rehberi ve öğüttür.”',
                       style: s.getLatinStyle(
@@ -1071,7 +1049,11 @@ class _HomeScreenState extends State<HomeScreen> {
             ],
           ),
         ),
-        const SizedBox(height: 12),
+        const SizedBox(height: 16),
+
+        Text('Namaz Sûreleri',
+            style: s.getLatinStyle(size: 15, weight: FontWeight.w700)),
+        const SizedBox(height: 10),
         Container(
           decoration: BoxDecoration(
             color: s.primaryColor,
