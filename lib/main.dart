@@ -1333,23 +1333,25 @@ class _RisaletBadgeLogo extends StatelessWidget {
       width: 88,
       height: 88,
       foregroundDecoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(18),
         border: Border.all(
-          color: secondaryColor.withValues(alpha: 0.9),
-          width: 1.6,
+          color: secondaryColor,
+          width: 1.8,
         ),
       ),
       child: ClipRRect(
-        borderRadius: BorderRadius.circular(16),
-        child: Image.asset(
-          'logo.png',
-          fit: BoxFit.cover,
+        borderRadius: BorderRadius.circular(18),
+        child: Transform.scale(
+          scale: 1.40,
+          child: Image.asset(
+            'logo.png',
+            fit: BoxFit.cover,
+          ),
         ),
       ),
     );
   }
 }
-
 // ==================== DUÂ / ZİKİR / SALAVAT EKRANI ====================
 class DuaZikirSalavatScreen extends StatefulWidget {
   final AppSettings settings;
