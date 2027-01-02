@@ -3,13 +3,19 @@ import 'dart:io';
 import 'dart:math' as math;
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:http/http.dart' as http;
 import 'package:image_picker/image_picker.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class AppSettings extends ChangeNotifier {
+  static const String diyanetFontFamily = 'Shaikh Hamdullah Mushaf';
+  static const String _diyanetFontUrl =
+      'https://kuran.diyanet.gov.tr/fonts/ShaikhHamdullahMushaf.ttf';
+
   String selectedCity = 'İstanbul';
   String selectedDistrict = 'Fatih';
   double? gpsLat;
@@ -21,14 +27,24 @@ class AppSettings extends ChangeNotifier {
   String? bgImagePath;
 
   String latinFont = 'Google Sans';
-  String arabicFont = 'Amiri Quran';
+  String arabicFont = diyanetFontFamily;
   double latinFontSize = 15.0;
   double arabicFontSize = 26.0;
   bool persistentNotification = true;
 
+  bool _diyanetFontLoaded = false;
+  bool _diyanetFontLoading = false;
+
   static const List<String> latinFontOptions = [
-    'Google Sans', 'Merriweather', 'Arimo', 'Nunito Sans', 'Jost',
-    'Montserrat', 'Roboto', 'Source Sans 3', 'Open Sans',
+    'Google Sans',
+    'Merriweather',
+    'Arimo',
+    'Nunito Sans',
+    'Jost',
+    'Montserrat',
+    'Roboto',
+    'Source Sans 3',
+    'Open Sans',
   ];
 
   static const Map<String, String> latinFontLabels = {
@@ -44,12 +60,18 @@ class AppSettings extends ChangeNotifier {
   };
 
   static const List<String> arabicFontOptions = [
-    'Amiri Quran', 'Scheherazade New', 'Amiri', 'Noto Naskh Arabic', 'Lateef',
+    diyanetFontFamily,
+    'Amiri Quran',
+    'Scheherazade New',
+    'Amiri',
+    'Noto Naskh Arabic',
+    'Lateef',
   ];
 
   static const Map<String, String> arabicFontLabels = {
-    'Amiri Quran': 'Amiri Quran (Diyanet / Mushaf Hattı)',
-    'Scheherazade New': 'Scheherazade New (Hamdullah / Klasik Hat)',
+    diyanetFontFamily: 'Shaikh Hamdullah (Türkiye / Diyanet Hattı)',
+    'Amiri Quran': 'Amiri Quran (Mushaf Hattı)',
+    'Scheherazade New': 'Scheherazade New (Klasik Hat)',
     'Amiri': 'Amiri (Klasik Nesih Hat)',
     'Noto Naskh Arabic': 'Noto Naskh Arabic (Modern Nesih)',
     'Lateef': 'Lateef (Akıcı Hat)',
@@ -196,6 +218,46 @@ class AppSettings extends ChangeNotifier {
   Color get textPrimary => const Color(0xFF1F1F1F);
   Color get textSecondary => const Color(0xFF6E6A66);
 
+  Future<void> ensureDiyanetFontLoaded() async {
+    if (_diyanetFontLoaded || _diyanetFontLoading) return;
+    _diyanetFontLoading = true;
+    try {
+      try {
+        final assetData =
+            await rootBundle.load('assets/fonts/ShaikhHamdullahMushaf.ttf');
+        final loader = FontLoader(diyanetFontFamily);
+        loader.addFont(Future.value(assetData));
+        await loader.load();
+        _diyanetFontLoaded = true;
+        notifyListeners();
+        return;
+      } catch (_) {}
+
+      final dir = await getApplicationDocumentsDirectory();
+      final localFile = File('${dir.path}/ShaikhHamdullahMushaf.ttf');
+      if (!await localFile.exists() || await localFile.length() < 50000) {
+        final res = await http
+            .get(Uri.parse(_diyanetFontUrl))
+            .timeout(const Duration(seconds: 20));
+        if (res.statusCode == 200 && res.bodyBytes.length > 50000) {
+          await localFile.writeAsBytes(res.bodyBytes, flush: true);
+        }
+      }
+
+      if (await localFile.exists() && await localFile.length() > 50000) {
+        final bytes = await localFile.readAsBytes();
+        final loader = FontLoader(diyanetFontFamily);
+        loader.addFont(Future.value(ByteData.sublistView(bytes)));
+        await loader.load();
+        _diyanetFontLoaded = true;
+        notifyListeners();
+      }
+    } catch (_) {
+    } finally {
+      _diyanetFontLoading = false;
+    }
+  }
+
   TextStyle getLatinStyle(
       {double? size,
       FontWeight weight = FontWeight.w400,
@@ -260,6 +322,18 @@ class AppSettings extends ChangeNotifier {
       {double? size, Color? color, double? height, Color? backgroundColor}) {
     final s = size ?? arabicFontSize, c = color ?? textPrimary, h = height ?? 1.9;
     switch (arabicFont) {
+      case diyanetFontFamily:
+        if (_diyanetFontLoaded) {
+          return TextStyle(
+            fontFamily: diyanetFontFamily,
+            fontSize: s + 2,
+            height: h + 0.1,
+            color: c,
+            backgroundColor: backgroundColor,
+          );
+        }
+        return GoogleFonts.amiriQuran(
+            fontSize: s, height: h, color: c, backgroundColor: backgroundColor);
       case 'Amiri Quran':
         return GoogleFonts.amiriQuran(
             fontSize: s, height: h, color: c, backgroundColor: backgroundColor);
@@ -294,8 +368,8 @@ class AppSettings extends ChangeNotifier {
 
     final lf = prefs.getString('latinFont_v2') ?? 'Google Sans';
     latinFont = latinFontOptions.contains(lf) ? lf : 'Google Sans';
-    final af = prefs.getString('arabicFont') ?? 'Amiri Quran';
-    arabicFont = arabicFontOptions.contains(af) ? af : 'Amiri Quran';
+    final af = prefs.getString('arabicFont_v2') ?? diyanetFontFamily;
+    arabicFont = arabicFontOptions.contains(af) ? af : diyanetFontFamily;
 
     latinFontSize = prefs.getDouble('latinFontSize') ?? 15.0;
     arabicFontSize = prefs.getDouble('arabicFontSize') ?? 26.0;
@@ -310,6 +384,7 @@ class AppSettings extends ChangeNotifier {
       menuIcons.addAll(Map<String, String>.from(jsonDecode(miRaw)));
     }
     notifyListeners();
+    ensureDiyanetFontLoaded();
   }
 
   Future<void> save() async {
@@ -332,7 +407,7 @@ class AppSettings extends ChangeNotifier {
       await prefs.remove('bgImagePath');
     }
     await prefs.setString('latinFont_v2', latinFont);
-    await prefs.setString('arabicFont', arabicFont);
+    await prefs.setString('arabicFont_v2', arabicFont);
     await prefs.setDouble('latinFontSize', latinFontSize);
     await prefs.setDouble('arabicFontSize', arabicFontSize);
     await prefs.setBool('persistentNotification', persistentNotification);
@@ -1114,7 +1189,7 @@ class AyarlarScreen extends StatelessWidget {
                   style: s.getLatinStyle(size: 16, weight: FontWeight.w700)),
               const SizedBox(height: 4),
               Text(
-                  'Buradan seçtiğiniz fontlar Duâ, Zikir ve Esmâ dahil tüm sistemde geçerli olur.',
+                  'Buradan seçtiğiniz fontlar Duâ, Zikir, Esmâ ve Namaz Sûreleri dahil tüm sistemde geçerli olur.',
                   style:
                       s.getLatinStyle(size: 12.5, color: s.textSecondary)),
               const SizedBox(height: 10),
@@ -1138,6 +1213,7 @@ class AyarlarScreen extends StatelessWidget {
               ),
               const SizedBox(height: 10),
               DropdownButtonFormField<String>(
+                key: ValueKey('arabic_${s.arabicFont}'),
                 initialValue: s.arabicFont,
                 isExpanded: true,
                 decoration: const InputDecoration(
@@ -1150,6 +1226,9 @@ class AyarlarScreen extends StatelessWidget {
                 onChanged: (v) {
                   if (v != null) {
                     s.arabicFont = v;
+                    if (v == AppSettings.diyanetFontFamily) {
+                      s.ensureDiyanetFontLoaded();
+                    }
                     s.save();
                   }
                 },
@@ -1164,12 +1243,12 @@ class AyarlarScreen extends StatelessWidget {
                 child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      Text('بِسْمِ اللّٰهِ الرَّحْمٰنِ الرَّحِيمِ',
+                      Text('اِهْدِنَا الصِّرَاطَ الْمُسْتَقِيمَ',
                           textAlign: TextAlign.right,
                           textDirection: TextDirection.rtl,
                           style: s.getArabicStyle()),
                       const SizedBox(height: 6),
-                      Text('Rahmân ve Rahîm olan Allah\'ın adıyla.',
+                      Text('Bizi doğru yola ilet.',
                           style: s.getLatinStyle()),
                     ]),
               ),
