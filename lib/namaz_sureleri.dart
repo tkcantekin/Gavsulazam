@@ -1,6 +1,5 @@
 import 'dart:convert';
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'ayarlar.dart';
@@ -89,7 +88,7 @@ class NamazSureleriStorage {
   static const String _lastTsKey = 'namaz_sure_last_ts_v2';
   static const String _bookmarksKey = 'namaz_sure_bookmarks_v2';
   static const String _tagsKey = 'namaz_sure_tags_v2';
-  static const String _cachePrefix = 'namaz_sure_cache_v7_';
+  static const String _cachePrefix = 'namaz_sure_cache_v8_';
 
   static final ValueNotifier<int> cachedCountNotifier = ValueNotifier<int>(0);
   static final ValueNotifier<bool> syncingNotifier = ValueNotifier<bool>(false);
@@ -177,13 +176,159 @@ class NamazSureleriStorage {
     var out = arabic.trim().replaceAll('\uFEFF', '');
     if (surahId == 1 || verseNum != 1) return out;
     final plain = out
-        .replaceAll(RegExp(r'[\u064B-\u065F\u0670\u06D6-\u06ED]'), '')
+        .replaceAll('\u0671', '\u0627')
+        .replaceAll(RegExp(r'[\u0640\u064B-\u065F\u0670\u06D6-\u06ED]'), '')
         .replaceAll(RegExp(r'\s+'), ' ')
         .trim();
-    if (plain.startsWith('بسم الله الرحمن الرحيم') ||
-        plain.startsWith('بسم ٱلله ٱلرحمن ٱلرحيم')) {
+    if (plain.startsWith('بسم الله الرحمن الرحيم')) {
       out = out.replaceFirst(RegExp(r'^\s*\S+\s+\S+\s+\S+\s+\S+\s*'), '').trim();
     }
+    return out;
+  }
+
+  static bool _isArabicDiacritic(int code) {
+    return (code >= 0x064B && code <= 0x065F) ||
+        code == 0x0670 ||
+        (code >= 0x06D6 && code <= 0x06ED) ||
+        code == 0x0640;
+  }
+
+  static String _wordSkeleton(String word) {
+    return word
+        .replaceAll('\u0671', '\u0627')
+        .replaceAll('\u0623', '\u0627')
+        .replaceAll('\u0625', '\u0627')
+        .replaceAll('\u0622', '\u0627')
+        .replaceAll('\u0649', '\u064A')
+        .replaceAll(RegExp(r'[\u0640\u064B-\u065F\u0670\u06D6-\u06ED]'), '');
+  }
+
+  static String _determineVasilHarakah(String word) {
+    final plain = _wordSkeleton(word);
+    const kasraExceptions = ['امشوا', 'اقضوا', 'ابنوا', 'ائتوا', 'امضوا'];
+    for (final ex in kasraExceptions) {
+      if (plain.startsWith(ex)) return '\u0650';
+    }
+
+    int consonantCount = 0;
+    final units = word.runes.toList();
+    for (int i = 0; i < units.length; i++) {
+      final c = units[i];
+      if (_isArabicDiacritic(c)) {
+        if (c == 0x0651 && consonantCount == 2) {
+          consonantCount = 3;
+        }
+        continue;
+      }
+      consonantCount++;
+      if (consonantCount == 3) {
+        for (int j = i + 1; j < units.length && _isArabicDiacritic(units[j]); j++) {
+          if (units[j] == 0x064F) return '\u064F';
+          if (units[j] == 0x064E || units[j] == 0x0650) return '\u0650';
+        }
+        return '\u0650';
+      }
+    }
+    return '\u0650';
+  }
+
+  static String _insertMaddahLikeUthmani(String simpleWord, String uthmaniWord) {
+    if (simpleWord.contains('\u0653') || simpleWord.contains('\u0622')) {
+      return simpleWord;
+    }
+    final uRunes = uthmaniWord.runes.toList();
+    int? medTargetChar;
+    for (int i = 0; i < uRunes.length; i++) {
+      if (uRunes[i] == 0x06E4) {
+        for (int j = i - 1; j >= 0; j--) {
+          final prev = uRunes[j];
+          if (prev == 0x0627 ||
+              prev == 0x0648 ||
+              prev == 0x0649 ||
+              prev == 0x064A ||
+              prev == 0x0670) {
+            medTargetChar = prev;
+            break;
+          }
+        }
+        break;
+      }
+    }
+    if (medTargetChar == null) return simpleWord;
+
+    final sRunes = simpleWord.runes.toList();
+    for (int i = sRunes.length - 1; i >= 0; i--) {
+      final ch = sRunes[i];
+      final matches = ch == medTargetChar ||
+          (medTargetChar == 0x0670 && (ch == 0x0670 || ch == 0x0627)) ||
+          (medTargetChar == 0x0649 && (ch == 0x0649 || ch == 0x064A));
+      if (matches) {
+        final out = <int>[...sRunes];
+        out.insert(i + 1, 0x0653);
+        return String.fromCharCodes(out);
+      }
+    }
+    return simpleWord;
+  }
+
+  static String toDiyanetImla(String simpleText, {String? uthmaniText}) {
+    var s = simpleText.trim().replaceAll('\uFEFF', '');
+    if (s.isEmpty) return s;
+
+    final sWords = s.split(RegExp(r'\s+')).where((w) => w.isNotEmpty).toList();
+    final uWords = (uthmaniText ?? '')
+        .trim()
+        .replaceAll('\uFEFF', '')
+        .split(RegExp(r'\s+'))
+        .where((w) =>
+            w.isNotEmpty &&
+            w.replaceAll(RegExp(r'[\u06D6-\u06ED]'), '').isNotEmpty)
+        .toList();
+
+    if (sWords.isNotEmpty) {
+      final firstS = sWords[0];
+      final firstU = uWords.isNotEmpty ? uWords[0] : '';
+      final startsWithVasil = firstU.startsWith('\u0671') ||
+          RegExp(r'^\u0627[^\u064B-\u065F\u0670]').hasMatch(firstS);
+      if (startsWithVasil && firstS.startsWith('\u0627')) {
+        final isDefiniteArticle = firstU.startsWith('\u0671\u0644') ||
+            (firstU.isEmpty &&
+                RegExp(r'^\u0627\u0644[\u0652\u0640-\u06ED]?').hasMatch(firstS));
+        final harakah = isDefiniteArticle ? '\u064E' : _determineVasilHarakah(firstS);
+        sWords[0] = '\u0627$harakah${firstS.substring(1)}';
+      }
+    }
+
+    if (uWords.isNotEmpty) {
+      if (sWords.length == uWords.length) {
+        for (int i = 0; i < sWords.length; i++) {
+          if (uWords[i].contains('\u06E4')) {
+            sWords[i] = _insertMaddahLikeUthmani(sWords[i], uWords[i]);
+          }
+        }
+      } else {
+        for (final uw in uWords) {
+          if (!uw.contains('\u06E4')) continue;
+          final uSkel = _wordSkeleton(uw);
+          for (int i = 0; i < sWords.length; i++) {
+            if (_wordSkeleton(sWords[i]) == uSkel) {
+              sWords[i] = _insertMaddahLikeUthmani(sWords[i], uw);
+            }
+          }
+        }
+      }
+    }
+
+    var out = sWords.join(' ');
+    out = out.replaceAll('يَا أَيُّهَا', 'يَآ اَيُّهَا');
+    out = out.replaceAll('\u0625\u0650', '\u0627\u0650');
+    out = out.replaceAll('\u0625', '\u0627');
+    out = out.replaceAllMapped(
+      RegExp(
+          r'(^|\s)((?:[\u0648\u0641\u0628\u0644\u0643\u0633][\u064E\u064F\u0650]?){0,2})\u0623([\u064E\u064F])'),
+      (m) => '${m.group(1) ?? ''}${m.group(2) ?? ''}\u0627${m.group(3) ?? ''}',
+    );
+
     return out;
   }
 
@@ -314,11 +459,9 @@ class NamazSureleriStorage {
     bool forceRefresh = false,
   }) async {
     final prefs = await SharedPreferences.getInstance();
-    await prefs.remove('namaz_sure_cache_v2_${surah.key}');
-    await prefs.remove('namaz_sure_cache_v3_${surah.key}');
-    await prefs.remove('namaz_sure_cache_v4_${surah.key}');
-    await prefs.remove('namaz_sure_cache_v5_${surah.key}');
-    await prefs.remove('namaz_sure_cache_v6_${surah.key}');
+    for (int v = 2; v <= 7; v++) {
+      await prefs.remove('namaz_sure_cache_v${v}_${surah.key}');
+    }
 
     final cacheKey = '$_cachePrefix${surah.key}';
     if (!forceRefresh) {
@@ -334,23 +477,39 @@ class NamazSureleriStorage {
       try {
         final res = await http
             .get(Uri.parse(
-                'https://api.alquran.cloud/v1/surah/${surah.id}/editions/quran-simple,tr.transliteration,$mealEdition'))
-            .timeout(const Duration(seconds: 20));
+                'https://api.alquran.cloud/v1/surah/${surah.id}/editions/quran-simple,quran-uthmani,tr.transliteration,$mealEdition'))
+            .timeout(const Duration(seconds: 22));
         if (res.statusCode == 200) {
           final List editions = jsonDecode(res.body)['data'] as List;
-          if (editions.length >= 3) {
+          if (editions.length >= 4) {
             final List arAyahs = editions[0]['ayahs'] as List;
-            final List okAyahs = editions[1]['ayahs'] as List;
-            final List trAyahs = editions[2]['ayahs'] as List;
+            final List utAyahs = editions[1]['ayahs'] as List;
+            final List okAyahs = editions[2]['ayahs'] as List;
+            final List trAyahs = editions[3]['ayahs'] as List;
             for (int i = 0; i < arAyahs.length; i++) {
               final ar = arAyahs[i];
+              final ut = i < utAyahs.length ? utAyahs[i] : null;
               final ok = i < okAyahs.length ? okAyahs[i] : null;
               final tr = i < trAyahs.length ? trAyahs[i] : null;
               final num = (ar['numberInSurah'] as int?) ?? (i + 1);
+              final simpleStripped = stripLeadingBesmele(
+                (ar['text'] ?? '').toString(),
+                surah.id,
+                num,
+              );
+              final uthmaniStripped = ut != null
+                  ? stripLeadingBesmele(
+                      (ut['text'] ?? '').toString(),
+                      surah.id,
+                      num,
+                    )
+                  : null;
               fetched.add(NamazVerse(
                 number: num,
-                arabic: stripLeadingBesmele(
-                    (ar['text'] ?? '').toString(), surah.id, num),
+                arabic: toDiyanetImla(
+                  simpleStripped,
+                  uthmaniText: uthmaniStripped,
+                ),
                 transcription: ok != null
                     ? formatTurkishOkunus((ok['text'] ?? '').toString())
                     : '',
@@ -660,7 +819,7 @@ class _NamazSureleriEkraniState extends State<NamazSureleriEkrani>
                         ScaffoldMessenger.of(context).showSnackBar(
                           SnackBar(
                             content: Text(ok
-                                ? 'Tüm sûreler ($total/$total) çevrimdışı kullanım için kaydedildi.'
+                                ? 'Tüm sûreler ($total/$total) Diyanet imlâsıyla çevrimdışı kaydedildi.'
                                 : 'İnternet bağlantısı kurulunca otomatik indirilecektir.'),
                           ),
                         );
@@ -1066,22 +1225,22 @@ class _NamazSureOkumaEkraniState extends State<NamazSureOkumaEkrani> {
   void initState() {
     super.initState();
     _currentSurah = widget.surah;
+    widget.settings.ensureDiyanetFontLoaded();
     _loadSurah(_currentSurah);
   }
 
   TextStyle _getAnadoluArabicStyle(AppSettings s, {double? size, Color? color}) {
-    final sz = size ?? (s.arabicFontSize - 4).clamp(19.0, 26.0);
-    final c = color ?? s.textPrimary;
-    switch (s.arabicFont) {
-      case 'Scheherazade New':
-        return GoogleFonts.scheherazadeNew(fontSize: sz, height: 1.95, color: c);
-      case 'Noto Naskh Arabic':
-        return GoogleFonts.notoNaskhArabic(fontSize: sz, height: 1.95, color: c);
-      case 'Lateef':
-        return GoogleFonts.lateef(fontSize: sz + 2, height: 1.85, color: c);
-      default:
-        return GoogleFonts.amiri(fontSize: sz, height: 1.95, color: c);
-    }
+    final sz = size ?? s.arabicFontSize.clamp(22.0, 34.0);
+    return s.getArabicStyle(
+      size: sz,
+      height: 2.05,
+      color: color ?? s.textPrimary,
+    );
+  }
+
+  String _toArabicIndicDigits(int n) {
+    const digits = ['٠', '١', '٢', '٣', '٤', '٥', '٦', '٧', '٨', '٩'];
+    return n.toString().split('').map((d) => digits[int.parse(d)]).join();
   }
 
   Future<void> _loadSurah(NamazSurahInfo surah) async {
@@ -1207,250 +1366,289 @@ class _NamazSureOkumaEkraniState extends State<NamazSureOkumaEkrani> {
 
   @override
   Widget build(BuildContext context) {
-    final s = widget.settings;
-    final currentIdx =
-        namazSureleriListesi.indexWhere((e) => e.key == _currentSurah.key);
-    final hasPrev = currentIdx > 0;
-    final hasNext =
-        currentIdx >= 0 && currentIdx < namazSureleriListesi.length - 1;
-    final showTopBesmele = _currentSurah.id != 1 && _currentSurah.id != 9;
+    return AnimatedBuilder(
+      animation: widget.settings,
+      builder: (context, _) {
+        final s = widget.settings;
+        final currentIdx =
+            namazSureleriListesi.indexWhere((e) => e.key == _currentSurah.key);
+        final hasPrev = currentIdx > 0;
+        final hasNext =
+            currentIdx >= 0 && currentIdx < namazSureleriListesi.length - 1;
+        final showTopBesmele = _currentSurah.id != 1 && _currentSurah.id != 9;
 
-    return Scaffold(
-      backgroundColor: s.backgroundColor,
-      appBar: AppBar(
-        backgroundColor: s.primaryColor,
-        foregroundColor: Colors.white,
-        title: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              _currentSurah.name,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: s.getLatinStyle(
-                size: 16,
-                weight: FontWeight.w700,
-                color: Colors.white,
-              ),
-            ),
-            Text(
-              _currentSurah.shortSubtitle,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: s.getLatinStyle(size: 11.5, color: Colors.white70),
-            ),
-          ],
-        ),
-        actions: [
-          IconButton(
-            tooltip: 'Etiket Ekle',
-            icon: Icon(_tags.isNotEmpty ? Icons.label : Icons.label_outline),
-            onPressed: _openTagDialog,
-          ),
-          IconButton(
-            tooltip: _isBookmarked ? 'Okumalardan Kaldır' : 'Okumalara Ekle',
-            icon: Icon(_isBookmarked ? Icons.bookmark : Icons.bookmark_border),
-            onPressed: () async {
-              await NamazSureleriStorage.toggleBookmark(_currentSurah.key);
-              setState(() => _isBookmarked = !_isBookmarked);
-            },
-          ),
-        ],
-      ),
-      body: Column(
-        children: [
-          Container(
-            color: s.cardColor,
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-            child: Row(
+        return Scaffold(
+          backgroundColor: s.backgroundColor,
+          appBar: AppBar(
+            backgroundColor: s.primaryColor,
+            foregroundColor: Colors.white,
+            title: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                FilterChip(
-                  label: const Text('Okunuş'),
-                  selected: _showOkunus,
-                  selectedColor: s.secondaryColor.withValues(alpha: 0.55),
-                  onSelected: (v) => setState(() => _showOkunus = v),
+                Text(
+                  _currentSurah.name,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: s.getLatinStyle(
+                    size: 16,
+                    weight: FontWeight.w700,
+                    color: Colors.white,
+                  ),
                 ),
-                const SizedBox(width: 8),
-                FilterChip(
-                  label: const Text('Meal'),
-                  selected: _showMeal,
-                  selectedColor: s.secondaryColor.withValues(alpha: 0.55),
-                  onSelected: (v) => setState(() => _showMeal = v),
+                Text(
+                  _currentSurah.shortSubtitle,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: s.getLatinStyle(size: 11.5, color: Colors.white70),
                 ),
               ],
             ),
+            actions: [
+              IconButton(
+                tooltip: 'Etiket Ekle',
+                icon: Icon(_tags.isNotEmpty ? Icons.label : Icons.label_outline),
+                onPressed: _openTagDialog,
+              ),
+              IconButton(
+                tooltip: _isBookmarked ? 'Okumalardan Kaldır' : 'Okumalara Ekle',
+                icon: Icon(_isBookmarked ? Icons.bookmark : Icons.bookmark_border),
+                onPressed: () async {
+                  await NamazSureleriStorage.toggleBookmark(_currentSurah.key);
+                  setState(() => _isBookmarked = !_isBookmarked);
+                },
+              ),
+            ],
           ),
-          Expanded(
-            child: _loading
-                ? Center(
-                    child: CircularProgressIndicator(color: s.primaryColor),
-                  )
-                : _hasError
+          body: Column(
+            children: [
+              Container(
+                color: s.cardColor,
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                child: Row(
+                  children: [
+                    FilterChip(
+                      label: const Text('Okunuş'),
+                      selected: _showOkunus,
+                      selectedColor: s.secondaryColor.withValues(alpha: 0.55),
+                      onSelected: (v) => setState(() => _showOkunus = v),
+                    ),
+                    const SizedBox(width: 8),
+                    FilterChip(
+                      label: const Text('Meal'),
+                      selected: _showMeal,
+                      selectedColor: s.secondaryColor.withValues(alpha: 0.55),
+                      onSelected: (v) => setState(() => _showMeal = v),
+                    ),
+                  ],
+                ),
+              ),
+              Expanded(
+                child: _loading
                     ? Center(
-                        child: Padding(
-                          padding: const EdgeInsets.all(24),
-                          child: Column(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Text(
-                                'Bu sûre henüz cihaza indirilmemiş. İnternete bağlanıp tekrar deneyin; bir kez indirildiğinde internetsiz de açılacaktır.',
-                                textAlign: TextAlign.center,
-                                style: s.getLatinStyle(color: s.textSecondary),
-                              ),
-                              const SizedBox(height: 12),
-                              ElevatedButton.icon(
-                                style: ElevatedButton.styleFrom(
-                                  backgroundColor: s.primaryColor,
-                                  foregroundColor: Colors.white,
-                                ),
-                                onPressed: () => _loadSurah(_currentSurah),
-                                icon: const Icon(Icons.refresh),
-                                label: const Text('Tekrar Dene'),
-                              ),
-                            ],
-                          ),
-                        ),
+                        child: CircularProgressIndicator(color: s.primaryColor),
                       )
-                    : ListView.builder(
-                        padding: const EdgeInsets.all(14),
-                        itemCount: _verses.length + (showTopBesmele ? 1 : 0),
-                        itemBuilder: (_, idx) {
-                          if (showTopBesmele && idx == 0) {
-                            return Container(
-                              margin: const EdgeInsets.only(bottom: 12),
-                              padding: const EdgeInsets.symmetric(
-                                  horizontal: 16, vertical: 12),
-                              decoration: BoxDecoration(
-                                color: s.cardColor,
-                                borderRadius: BorderRadius.circular(14),
-                                border: Border.all(
-                                  color: s.secondaryColor.withValues(alpha: 0.7),
-                                ),
+                    : _hasError
+                        ? Center(
+                            child: Padding(
+                              padding: const EdgeInsets.all(24),
+                              child: Column(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Text(
+                                    'Bu sûre henüz cihaza indirilmemiş. İnternete bağlanıp tekrar deneyin; bir kez indirildiğinde internetsiz de açılacaktır.',
+                                    textAlign: TextAlign.center,
+                                    style: s.getLatinStyle(color: s.textSecondary),
+                                  ),
+                                  const SizedBox(height: 12),
+                                  ElevatedButton.icon(
+                                    style: ElevatedButton.styleFrom(
+                                      backgroundColor: s.primaryColor,
+                                      foregroundColor: Colors.white,
+                                    ),
+                                    onPressed: () => _loadSurah(_currentSurah),
+                                    icon: const Icon(Icons.refresh),
+                                    label: const Text('Tekrar Dene'),
+                                  ),
+                                ],
                               ),
-                              child: Text(
-                                'بِسْمِ اللَّهِ الرَّحْمَنِ الرَّحِيمِ',
-                                textAlign: TextAlign.center,
-                                textDirection: TextDirection.rtl,
-                                style: _getAnadoluArabicStyle(
-                                  s,
-                                  color: s.primaryColor,
-                                ),
-                              ),
-                            );
-                          }
-
-                          final v = _verses[showTopBesmele ? idx - 1 : idx];
-                          return Container(
-                            margin: const EdgeInsets.only(bottom: 12),
-                            padding: const EdgeInsets.all(16),
-                            decoration: BoxDecoration(
-                              color: s.cardColor,
-                              borderRadius: BorderRadius.circular(16),
-                              border: Border.all(color: const Color(0xFFE8E4DF)),
                             ),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.stretch,
-                              children: [
-                                Row(
+                          )
+                        : ListView.builder(
+                            padding: const EdgeInsets.all(14),
+                            itemCount: _verses.length + (showTopBesmele ? 1 : 0),
+                            itemBuilder: (_, idx) {
+                              if (showTopBesmele && idx == 0) {
+                                return Container(
+                                  margin: const EdgeInsets.only(bottom: 12),
+                                  padding: const EdgeInsets.symmetric(
+                                      horizontal: 16, vertical: 12),
+                                  decoration: BoxDecoration(
+                                    color: s.cardColor,
+                                    borderRadius: BorderRadius.circular(14),
+                                    border: Border.all(
+                                      color: s.secondaryColor.withValues(alpha: 0.7),
+                                    ),
+                                  ),
+                                  child: Text(
+                                    'بِسْمِ اللّٰهِ الرَّحْمٰنِ الرَّحِيمِ',
+                                    textAlign: TextAlign.center,
+                                    textDirection: TextDirection.rtl,
+                                    style: _getAnadoluArabicStyle(
+                                      s,
+                                      color: s.primaryColor,
+                                    ),
+                                  ),
+                                );
+                              }
+
+                              final v = _verses[showTopBesmele ? idx - 1 : idx];
+                              return Container(
+                                margin: const EdgeInsets.only(bottom: 12),
+                                padding: const EdgeInsets.all(16),
+                                decoration: BoxDecoration(
+                                  color: s.cardColor,
+                                  borderRadius: BorderRadius.circular(16),
+                                  border: Border.all(color: const Color(0xFFE8E4DF)),
+                                ),
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.stretch,
                                   children: [
-                                    Container(
-                                      padding: const EdgeInsets.symmetric(
-                                          horizontal: 10, vertical: 4),
-                                      decoration: BoxDecoration(
-                                        color: s.primaryColor.withValues(alpha: 0.1),
-                                        borderRadius: BorderRadius.circular(8),
+                                    Row(
+                                      children: [
+                                        Container(
+                                          padding: const EdgeInsets.symmetric(
+                                              horizontal: 10, vertical: 4),
+                                          decoration: BoxDecoration(
+                                            color: s.primaryColor.withValues(alpha: 0.1),
+                                            borderRadius: BorderRadius.circular(8),
+                                          ),
+                                          child: Text(
+                                            '${v.number}. Âyet',
+                                            style: s.getLatinStyle(
+                                              size: 12.5,
+                                              weight: FontWeight.w700,
+                                              color: s.primaryColor,
+                                            ),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                    const SizedBox(height: 10),
+                                    Text.rich(
+                                      TextSpan(
+                                        children: [
+                                          TextSpan(
+                                            text: v.arabic,
+                                            style: _getAnadoluArabicStyle(s),
+                                          ),
+                                          const TextSpan(text: '  '),
+                                          WidgetSpan(
+                                            alignment: PlaceholderAlignment.middle,
+                                            child: Container(
+                                              width: 26,
+                                              height: 26,
+                                              alignment: Alignment.center,
+                                              decoration: BoxDecoration(
+                                                color: s.secondaryColor
+                                                    .withValues(alpha: 0.35),
+                                                shape: BoxShape.circle,
+                                                border: Border.all(
+                                                  color: s.primaryColor
+                                                      .withValues(alpha: 0.55),
+                                                  width: 1.2,
+                                                ),
+                                              ),
+                                              child: Text(
+                                                _toArabicIndicDigits(v.number),
+                                                style: s.getLatinStyle(
+                                                  size: 12.5,
+                                                  weight: FontWeight.w800,
+                                                  color: s.primaryColor,
+                                                  height: 1.0,
+                                                ),
+                                              ),
+                                            ),
+                                          ),
+                                        ],
                                       ),
-                                      child: Text(
-                                        '${v.number}. Âyet',
+                                      textAlign: TextAlign.right,
+                                      textDirection: TextDirection.rtl,
+                                    ),
+                                    if (_showOkunus && v.transcription.isNotEmpty) ...[
+                                      const SizedBox(height: 10),
+                                      Text(
+                                        v.transcription,
                                         style: s.getLatinStyle(
-                                          size: 12.5,
+                                          size: s.latinFontSize + 0.5,
                                           weight: FontWeight.w700,
                                           color: s.primaryColor,
+                                          height: 1.4,
                                         ),
                                       ),
-                                    ),
+                                    ],
+                                    if (_showMeal && v.meal.isNotEmpty) ...[
+                                      const SizedBox(height: 8),
+                                      Text(
+                                        v.meal,
+                                        style: s.getLatinStyle(
+                                          size: s.latinFontSize - 0.5,
+                                          color: s.textSecondary,
+                                          height: 1.45,
+                                        ),
+                                      ),
+                                    ],
                                   ],
                                 ),
-                                const SizedBox(height: 10),
-                                Text(
-                                  v.arabic,
-                                  textAlign: TextAlign.right,
-                                  textDirection: TextDirection.rtl,
-                                  style: _getAnadoluArabicStyle(s),
-                                ),
-                                if (_showOkunus && v.transcription.isNotEmpty) ...[
-                                  const SizedBox(height: 10),
-                                  Text(
-                                    v.transcription,
-                                    style: s.getLatinStyle(
-                                      size: s.latinFontSize + 0.5,
-                                      weight: FontWeight.w700,
-                                      color: s.primaryColor,
-                                      height: 1.4,
-                                    ),
-                                  ),
-                                ],
-                                if (_showMeal && v.meal.isNotEmpty) ...[
-                                  const SizedBox(height: 8),
-                                  Text(
-                                    v.meal,
-                                    style: s.getLatinStyle(
-                                      size: s.latinFontSize - 0.5,
-                                      color: s.textSecondary,
-                                      height: 1.45,
-                                    ),
-                                  ),
-                                ],
-                              ],
-                            ),
-                          );
-                        },
-                      ),
-          ),
-          Container(
-            color: s.cardColor,
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-            child: SafeArea(
-              top: false,
-              child: Row(
-                children: [
-                  Expanded(
-                    child: OutlinedButton.icon(
-                      onPressed: hasPrev
-                          ? () => _loadSurah(namazSureleriListesi[currentIdx - 1])
-                          : null,
-                      icon: const Icon(Icons.arrow_back_ios_new, size: 15),
-                      label: Text(
-                        hasPrev ? namazSureleriListesi[currentIdx - 1].name : 'İlk Sûre',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: ElevatedButton.icon(
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: s.primaryColor,
-                        foregroundColor: Colors.white,
-                      ),
-                      onPressed: hasNext
-                          ? () => _loadSurah(namazSureleriListesi[currentIdx + 1])
-                          : null,
-                      icon: const Icon(Icons.arrow_forward_ios, size: 15),
-                      label: Text(
-                        hasNext ? namazSureleriListesi[currentIdx + 1].name : 'Son Sûre',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ),
-                  ),
-                ],
+                              );
+                            },
+                          ),
               ),
-            ),
+              Container(
+                color: s.cardColor,
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                child: SafeArea(
+                  top: false,
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: OutlinedButton.icon(
+                          onPressed: hasPrev
+                              ? () => _loadSurah(namazSureleriListesi[currentIdx - 1])
+                              : null,
+                          icon: const Icon(Icons.arrow_back_ios_new, size: 15),
+                          label: Text(
+                            hasPrev ? namazSureleriListesi[currentIdx - 1].name : 'İlk Sûre',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: ElevatedButton.icon(
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: s.primaryColor,
+                            foregroundColor: Colors.white,
+                          ),
+                          onPressed: hasNext
+                              ? () => _loadSurah(namazSureleriListesi[currentIdx + 1])
+                              : null,
+                          icon: const Icon(Icons.arrow_forward_ios, size: 15),
+                          label: Text(
+                            hasNext ? namazSureleriListesi[currentIdx + 1].name : 'Son Sûre',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
           ),
-        ],
-      ),
+        );
+      },
     );
   }
 }
